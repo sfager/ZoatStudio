@@ -78,8 +78,8 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 
 ## Current state
 
-- **Milestones:** M0, M1 and M2 are merged into `develop`. M3 is built on branch `m3-ai-mapping-analysis` and is **not
-  committed yet**; it is waiting for review. Release build 0 warnings and `dotnet test` exit 0.
+- **Milestones:** M0, M1, M2 and M3 are merged into `develop` (PRs #3, #4 and #6). Release build 0 warnings and `dotnet test`
+  exit 0.
 - **Live-model run (done 2026-12-20):** `analyze --map` against local Ollama with `qwen3.5:4b` on the Customer to Person
   fixture produced a definition that validates, generates and runs (ADR 0009 has the details). Without a hint the 4B model
   left out a container `context`, and two rules were dropped by the checks (ZS5010); with a hint all five were accepted.
@@ -94,4 +94,4 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 - **Not verified:** the OpenAI client (only constructed in tests, never called). Schemas of
   more than 400 nodes are analyzed in one request (ZS5020 warning), not split per subtree (ADR 0009). The Web project does
   not use the AI pipeline yet. `ZoatStudio.Generator.Tests` still has no tests of its own.
-- **Next:** review M3, commit, open a PR into `develop`, then M4.
+- **Next:** M4, mapping workspace (guide: Milestones).
