@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Catalog>
+  <Item><Name>Gamma</Name><Authors /></Item>
+  <Item><Name>Beta</Name><Authors /></Item>
+  <Item><Name>Alpha</Name><Authors><Author>Ann</Author><Author>Bob</Author></Authors></Item>
+</Catalog>

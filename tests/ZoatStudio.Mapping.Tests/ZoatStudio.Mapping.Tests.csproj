@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/ZoatStudio.Mapping/ZoatStudio.Mapping.csproj" />
     <ProjectReference Include="../../src/ZoatStudio.Core/ZoatStudio.Core.csproj" />
+    <ProjectReference Include="../../src/ZoatStudio.Schema/ZoatStudio.Schema.csproj" />
+    <ProjectReference Include="../../src/ZoatStudio.Mapping.JsonSchemaNet/ZoatStudio.Mapping.JsonSchemaNet.csproj" />
   </ItemGroup>
 
   <ItemGroup>

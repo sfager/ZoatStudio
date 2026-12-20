@@ -11,6 +11,7 @@
     <Project Path="src/ZoatStudio.Core/ZoatStudio.Core.csproj" />
     <Project Path="src/ZoatStudio.Schema/ZoatStudio.Schema.csproj" />
     <Project Path="src/ZoatStudio.Mapping/ZoatStudio.Mapping.csproj" />
+    <Project Path="src/ZoatStudio.Mapping.JsonSchemaNet/ZoatStudio.Mapping.JsonSchemaNet.csproj" />
     <Project Path="src/ZoatStudio.Generator/ZoatStudio.Generator.csproj" />
     <Project Path="src/ZoatStudio.Engines/ZoatStudio.Engines.csproj" />
     <Project Path="src/ZoatStudio.Engines.XmlZoat/ZoatStudio.Engines.XmlZoat.csproj" />

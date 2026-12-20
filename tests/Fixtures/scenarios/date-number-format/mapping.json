@@ -1,0 +1,23 @@
+{
+  "formatVersion": "1.0",
+  "id": "date-number-format",
+  "name": "Dates, numbers and text functions",
+  "source": { "root": "Sale", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Receipt", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-receipt", "target": "Receipt", "node": "container", "context": "/Sale",
+      "children": [
+        { "id": "r-date-eu", "target": "DateEU", "node": "element", "value": { "kind": "func", "name": "formatDate", "args": [ { "kind": "path", "path": "Date" }, { "kind": "const", "value": "dd/MM/yyyy" } ] } },
+        { "id": "r-date-us", "target": "DateUS", "node": "element", "value": { "kind": "func", "name": "formatDate", "args": [ { "kind": "path", "path": "Date" }, { "kind": "const", "value": "MM/dd/yyyy" } ] } },
+        { "id": "r-date-iso", "target": "DateIso", "node": "element", "value": { "kind": "func", "name": "formatDate", "args": [ { "kind": "path", "path": "Stamp" }, { "kind": "const", "value": "yyyy-MM-dd" } ] } },
+        { "id": "r-amount", "target": "AmountFormatted", "node": "element", "value": { "kind": "func", "name": "formatNumber", "args": [ { "kind": "path", "path": "Amount" }, { "kind": "const", "value": "#,##0.00" } ] } },
+        { "id": "r-rounded", "target": "AmountRounded", "node": "element", "value": { "kind": "func", "name": "round", "args": [ { "kind": "path", "path": "Amount" }, { "kind": "const", "value": "2" } ] } },
+        { "id": "r-qty", "target": "QtyPadded", "node": "element", "value": { "kind": "func", "name": "padLeft", "args": [ { "kind": "path", "path": "Qty" }, { "kind": "const", "value": "5" }, { "kind": "const", "value": "0" } ] } },
+        { "id": "r-name", "target": "NameUpper", "node": "element", "value": { "kind": "func", "name": "upper", "args": [ { "kind": "func", "name": "trim", "args": [ { "kind": "path", "path": "Name" } ] } ] } },
+        { "id": "r-initial", "target": "Initial", "node": "element", "value": { "kind": "func", "name": "upper", "args": [ { "kind": "func", "name": "substring", "args": [ { "kind": "func", "name": "trim", "args": [ { "kind": "path", "path": "Name" } ] }, { "kind": "const", "value": "1" }, { "kind": "const", "value": "1" } ] } ] } },
+        { "id": "r-code", "target": "CodeClean", "node": "element", "value": { "kind": "func", "name": "replace", "args": [ { "kind": "path", "path": "Code" }, { "kind": "const", "value": "-" }, { "kind": "const", "value": "" } ] } }
+      ]
+    }
+  ]
+}

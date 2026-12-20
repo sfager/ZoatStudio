@@ -3,4 +3,9 @@
   <ItemGroup>
     <ProjectReference Include="../ZoatStudio.Core/ZoatStudio.Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The schema file in /schemas is authoritative; it is embedded so every build carries the same copy. -->
+    <EmbeddedResource Include="../../schemas/mapping-definition.schema.json" LogicalName="mapping-definition.schema.json" />
+  </ItemGroup>
 </Project>

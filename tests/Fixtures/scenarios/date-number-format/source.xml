@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Sale>
+  <Date>2024-03-15</Date>
+  <Stamp>2024-03-15T10:30:00</Stamp>
+  <Amount>1234.5678</Amount>
+  <Qty>7</Qty>
+  <Code>AB-12</Code>
+  <Name>  ada lovelace </Name>
+</Sale>

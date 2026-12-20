@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Item label="Widget" currency="USD">
+  <Sku>A-100</Sku>
+  <InStock>true</InStock>
+  <Price>9.50</Price>
+</Item>

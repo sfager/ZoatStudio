@@ -22,3 +22,48 @@ Every diagnostic code with its meaning. Add a row when a code is introduced.
 | ZS1008 | Warning | A sample has a different root element from the first sample or from the XSD, and was skipped. |
 | ZS1009 | Warning | A sample contains an element or attribute that the XSD does not declare; it was ignored. |
 | ZS1010 | Error | The analyzer was given no XSD and no sample. |
+| ZS2001 | Error | A Mapping Definition does not match `mapping-definition.schema.json`. Location path is a JSON Pointer to the offending value. |
+| ZS2002 | Error | The Mapping Definition `formatVersion` is not one this version reads. |
+| ZS2003 | Error | A Mapping Definition file is not valid JSON. |
+| ZS2004 | Error | A Mapping Definition file could not be read. |
+| ZS2009 | Error | A rule id is not a valid XML name (letters, digits, `-`, `_`, `.`; not starting with a digit). |
+| ZS2010 | Error | Two rules share an id. |
+| ZS2011 | Warning | A container rule has a value, or a repeat rule has both a value and children. The value is ignored or written first, as noted in the message. |
+| ZS2012 | Error / Warning | A repeat rule has no `forEach` (error), or a non-repeat rule has one (warning, ignored). |
+| ZS2014 | Error | The rule's node kind and its target disagree: an attribute rule's target must start with `@`, and no other rule's may. |
+| ZS2015 | Error | A path, target or expression uses a namespace prefix that the definition does not declare. |
+| ZS2016 | Error | The definition does not have exactly one top-level rule. |
+| ZS2017 | Error | The top-level rule must be a container for the target root element. |
+| ZS2018 | Error | A namespaces map declares a default namespace (empty prefix). Definitions use explicit prefixes only. |
+| ZS2019 | Error | The source and target maps give one prefix two different namespace URIs. |
+| ZS2020 | Error | An expression cannot be written in XSLT 1.0: it uses an XPath 2.0 function, or a function argument that must be a constant in 1.0 (replace search and replacement, padLeft width and pad, formatNumber picture, round places, formatDate pattern from the supported list). |
+| ZS2021 | Error | A function call has the wrong number of arguments, or names an unknown function. |
+| ZS2022 | Error | A lookup expression names a lookup table that is not declared. |
+| ZS2023 | Error | A param expression names a stylesheet parameter that is not declared. |
+| ZS2024 | Error | A source path does not exist in the source schema model. |
+| ZS2025 | Error | A rule target does not exist in the target schema model. |
+| ZS2026 | Warning | A required target node has no rule. |
+| ZS2027 | Error | An override names a rule that does not exist, names a rule twice, or names a rule that is not a container or repeat rule. |
+| ZS2028 | Error | An override fragment is not exactly one `xsl:template` whose `mode` equals the rule id, or is not well-formed XML. |
+| ZS2030 | Error | An `emitWhen`, `forEach`, `context`, sort key or raw XPath expression has a syntax error. |
+| ZS2031 | Error | Two parameters or two lookup tables share a name, or a parameter name is not a valid XML name. |
+| ZS2040 | Error | No project manifest: the path is not a folder or file, or the folder has no `*.zoatstudio.json`. |
+| ZS2041 | Error | The project folder holds more than one `*.zoatstudio.json` manifest. |
+| ZS2042 | Error | The project manifest is not valid JSON or has unknown members. |
+| ZS2043 | Error | The project manifest `formatVersion` is not one this version reads. |
+| ZS2044 | Error | A path in the manifest leaves the project folder. |
+| ZS2045 | Error | A mapping file listed in the manifest does not exist. |
+| ZS3002 | Error | No emitter exists for the requested XSLT version. The XSLT 2.0 emitter arrives with the XmlZoat adapter in M6. |
+| ZS3003 | Error | The top-level rule is rejected or only suggested (without `--include-suggested`), so nothing would be generated. |
+| ZS3005 | Warning | A suggested rule was included because `--include-suggested` was set. One per rule. |
+| ZS3010 | Warning | An optional source node feeds a required target node. The target can come out empty or invalid when the source is missing. |
+| ZS4001 | Error | No engine supports the requested XSLT version. |
+| ZS4002 | Error | The XSLT does not compile. Location has the line, mapped back to the rule that produced it. |
+| ZS4003 | Error | The transform failed at run time, including `xsl:message terminate="yes"`, a refused `document()` call or a script block. |
+| ZS4004 | Error | A transform ran past its time limit and was stopped. |
+| ZS4005 | Error | The output does not validate against the target XSD. One diagnostic per problem. |
+| ZS4006 | Error | The output differs from the expected output. Location path is the XPath of the first difference of each kind. |
+| ZS4007 | Error | A test input is not readable XML, or has a DOCTYPE. |
+| ZS4008 | Error | The target XSD could not be loaded to validate the output. |
+| ZS4009 | Error | The expected output of a test case is not readable XML. |
+| ZS4010 | Error | The transform produced output that is not XML. |

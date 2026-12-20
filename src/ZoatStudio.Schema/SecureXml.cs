@@ -7,18 +7,8 @@ namespace ZoatStudio.Schema;
 /// <summary>Every XML document is read through here: DTDs prohibited, no resolver, bounded size.</summary>
 internal static class SecureXml
 {
-    public static XmlReaderSettings CreateSettings(long maxCharacters) => new()
-    {
-        DtdProcessing = DtdProcessing.Prohibit,
-        XmlResolver = null,
-        MaxCharactersInDocument = maxCharacters,
-        IgnoreComments = true,
-        IgnoreProcessingInstructions = true,
-        CloseInput = true,
-    };
-
     public static XmlReader CreateReader(string text, string? baseUri, long maxCharacters) =>
-        XmlReader.Create(new StringReader(text), CreateSettings(maxCharacters), baseUri);
+        ZoatStudio.Core.Xml.SecureXml.CreateReader(text, baseUri, maxCharacters);
 
     /// <summary>Loads a document, returning a diagnostic instead of throwing.</summary>
     public static (XDocument? Document, Diagnostic? Problem) Load(string name, string text, long maxCharacters)

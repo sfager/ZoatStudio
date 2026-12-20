@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Person>
+  <FullName>John Smith</FullName>
+  <Location>
+    <StreetAddress>123 Main Street</StreetAddress>
+  </Location>
+</Person>

@@ -1,0 +1,24 @@
+{
+  "formatVersion": "1.0",
+  "id": "nested-restructure",
+  "name": "Customer to Person",
+  "source": { "root": "Customer", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Person", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-person", "target": "Person", "node": "container", "context": "/Customer",
+      "children": [
+        { "id": "r-fullname", "target": "FullName", "node": "element", "origin": "ai", "confidence": 0.94,
+          "rationale": "Target holds a full name; source splits first and last name.",
+          "value": { "kind": "concat", "separator": " ", "parts": [ { "kind": "path", "path": "FirstName" }, { "kind": "path", "path": "LastName" } ] } },
+        { "id": "r-location", "target": "Location", "node": "container", "context": "Address", "emitWhen": "Address",
+          "children": [
+            { "id": "r-street", "target": "StreetAddress", "node": "element", "value": { "kind": "path", "path": "Street" } },
+            { "id": "r-city", "target": "CityName", "node": "element", "status": "suggested", "origin": "ai", "confidence": 0.88,
+              "rationale": "City and CityName hold the same data.", "value": { "kind": "path", "path": "City" } }
+          ] }
+      ]
+    }
+  ],
+  "unmapped": { "source": ["/Customer/@id", "/Customer/Orders"], "target": [] }
+}

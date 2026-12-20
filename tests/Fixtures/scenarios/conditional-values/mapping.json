@@ -1,0 +1,21 @@
+{
+  "formatVersion": "1.0",
+  "id": "conditional-values",
+  "name": "choose and emitWhen",
+  "source": { "root": "Invoice", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Bill", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-bill", "target": "Bill", "node": "container", "context": "/Invoice",
+      "children": [
+        { "id": "r-category", "target": "Category", "node": "element",
+          "value": { "kind": "choose",
+                     "when": [ { "test": "Total > 100", "value": { "kind": "const", "value": "large" } },
+                               { "test": "Total > 50", "value": { "kind": "const", "value": "medium" } } ],
+                     "otherwise": { "kind": "const", "value": "small" } } },
+        { "id": "r-note", "target": "Note", "node": "element", "emitWhen": "Status = 'PAID'", "value": { "kind": "const", "value": "Settled" } },
+        { "id": "r-discount", "target": "DiscountFlag", "node": "element", "emitWhen": "Discount > 0", "value": { "kind": "const", "value": "yes" } }
+      ]
+    }
+  ]
+}

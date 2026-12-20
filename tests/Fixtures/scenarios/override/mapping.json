@@ -1,0 +1,27 @@
+{
+  "formatVersion": "1.0",
+  "id": "override",
+  "name": "A hand-written override",
+  "source": { "root": "Customer", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Person", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-person", "target": "Person", "node": "container", "context": "/Customer",
+      "children": [
+        { "id": "r-name", "target": "Name", "node": "element", "value": { "kind": "path", "path": "Name" } },
+        { "id": "r-details", "target": "Details", "node": "container", "context": ".",
+          "children": [
+            { "id": "r-level", "target": "Level", "node": "element", "value": { "kind": "path", "path": "Tier" } },
+            { "id": "r-badge", "target": "Badge", "node": "element", "value": { "kind": "path", "path": "Tier" } }
+          ] }
+      ]
+    }
+  ],
+  "overrides": [
+    {
+      "ruleId": "r-details",
+      "xslt": "<xsl:template match=\"*\" mode=\"r-details\"><Details><Level><xsl:value-of select=\"translate(Tier, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')\"/></Level><Badge>*<xsl:value-of select=\"Tier\"/>*</Badge></Details></xsl:template>",
+      "updatedAt": "2026-12-20T09:00:00+00:00"
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "formatVersion": "1.0",
+  "id": "customer-to-person",
+  "name": "Customer to Person",
+  "source": {
+    "root": "Customer",
+    "namespaces": {},
+    "schemaRef": "schemas/customer.xsd",
+    "sampleRefs": [
+      "samples/source/customer-1.xml"
+    ]
+  },
+  "target": {
+    "root": "Person",
+    "namespaces": {},
+    "schemaRef": "schemas/person.xsd",
+    "sampleRefs": [
+      "samples/target/person.xml"
+    ]
+  },
+  "output": {
+    "xsltVersion": "1.0",
+    "indent": true,
+    "encoding": "UTF-8",
+    "traceComments": true
+  },
+  "rules": [
+    {
+      "id": "r-person",
+      "target": "Person",
+      "node": "container",
+      "status": "approved",
+      "origin": "user",
+      "context": "/Customer",
+      "children": [
+        {
+          "id": "r-fullname",
+          "target": "FullName",
+          "node": "element",
+          "status": "approved",
+          "origin": "ai",
+          "value": {
+            "kind": "concat",
+            "parts": [
+              {
+                "kind": "path",
+                "path": "FirstName"
+              },
+              {
+                "kind": "path",
+                "path": "LastName"
+              }
+            ],
+            "separator": " ",
+            "skipEmpty": false
+          },
+          "confidence": 0.94,
+          "rationale": "Target holds a full name; source splits first and last name."
+        },
+        {
+          "id": "r-location",
+          "target": "Location",
+          "node": "container",
+          "status": "approved",
+          "origin": "user",
+          "context": "Address",
+          "emitWhen": "Address",
+          "children": [
+            {
+              "id": "r-street",
+              "target": "StreetAddress",
+              "node": "element",
+              "status": "approved",
+              "origin": "user",
+              "value": {
+                "kind": "path",
+                "path": "Street"
+              }
+            },
+            {
+              "id": "r-city",
+              "target": "CityName",
+              "node": "element",
+              "status": "suggested",
+              "origin": "ai",
+              "value": {
+                "kind": "path",
+                "path": "City"
+              },
+              "confidence": 0.88,
+              "rationale": "City and CityName hold the same data."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "parameters": [],
+  "lookupTables": [],
+  "unmapped": {
+    "source": [
+      "/Customer/@id",
+      "/Customer/Orders"
+    ],
+    "target": []
+  },
+  "overrides": []
+}

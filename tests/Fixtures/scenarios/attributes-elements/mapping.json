@@ -1,0 +1,20 @@
+{
+  "formatVersion": "1.0",
+  "id": "attributes-elements",
+  "name": "Attributes and elements",
+  "source": { "root": "Product", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Item", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-item", "target": "Item", "node": "container", "context": "/Product",
+      "children": [
+        { "id": "r-sku", "target": "Sku", "node": "element", "value": { "kind": "path", "path": "@sku" } },
+        { "id": "r-label", "target": "@label", "node": "attribute", "value": { "kind": "path", "path": "Name" } },
+        { "id": "r-stock", "target": "InStock", "node": "element", "value": { "kind": "path", "path": "@inStock" } },
+        { "id": "r-currency", "target": "@currency", "node": "attribute", "value": { "kind": "path", "path": "Price/@currency" } },
+        { "id": "r-price", "target": "Price", "node": "element", "value": { "kind": "path", "path": "Price" } }
+      ]
+    }
+  ],
+  "unmapped": { "source": ["/Product/Released", "/Product/Updated"], "target": [] }
+}

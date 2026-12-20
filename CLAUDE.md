@@ -35,8 +35,11 @@ dotnet restore ZoatStudio.slnx
 dotnet build ZoatStudio.slnx            # warnings are errors
 dotnet test ZoatStudio.slnx
 dotnet run --project src/ZoatStudio.Web # http://localhost:5000
-dotnet run --project src/ZoatStudio.Cli -- <command>
+dotnet run --project src/ZoatStudio.Cli -- <command>   # analyze | generate <project> | test <project>
 ```
+
+Set `ZOATSTUDIO_SCHEMA_VALIDATOR` to `jsonschemanet` (default) or `handwritten`. Build the CLI with
+`-p:UseJsonSchemaNet=false` to leave JsonSchema.Net out of the output (ADR 0005).
 
 Set `ZOATSTUDIO_UPDATE_GOLDEN=1` to accept golden-file changes on purpose.
 
@@ -57,6 +60,7 @@ Set `ZOATSTUDIO_UPDATE_GOLDEN=1` to accept golden-file changes on purpose.
 | --- | --- |
 | `ZoatStudio.Core` | nothing in the solution, no packages |
 | `ZoatStudio.Schema`, `.Mapping`, `.Generator` | Core |
+| `ZoatStudio.Mapping.JsonSchemaNet` | Core, `JsonSchema.Net` (the only project that references it; see ADR 0005) |
 | `ZoatStudio.Engines`, `.Engines.XmlZoat` | Core (+ the XmlZoat package from M6) |
 | `ZoatStudio.AI` | Core, Schema, Mapping, `Microsoft.Extensions.AI` |
 | `ZoatStudio.Projects` | Core, Mapping |
@@ -73,11 +77,18 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 
 ## Current state
 
-- **Milestones:** M0 and M1 are done. PR #3 (`m1-schema-analysis` into `main`, covering both) is open and CI passed on
-  Ubuntu, macOS and Windows on 2026-12-19. Release build (0 warnings) and `dotnet test` pass.
-- **M1 contents:** Core `Diagnostic` and `SchemaModel` types; `ZoatStudio.Schema` (`XsdSchemaReader`, `SampleSchemaInferrer`,
-  `SchemaModelMerger`, `SchemaOutlineWriter`, `SchemaAnalyzer`); CLI `zoatstudio analyze`; Web `/documents` page;
-  fixtures and golden outlines; ADRs 0003 and 0004; codes ZS1001-ZS1010.
-- **Not verified:** the Documents page upload flow was checked only by rendering the page (no browser; bUnit arrives in
-  M4). `MaxCharactersInDocument` is not yet bound to app settings.
-- **Next:** review and merge PR #3, then start M2: Mapping Definition, generator and XSLT 1.0 engine.
+- **Milestones:** M0 and M1 are merged into `develop` (PR #3). M2 is built on branch `m2-mapping-generator` and is **not
+  committed yet**; it is waiting for review. Full `dotnet build -c Release` has 0 warnings and `dotnet test` passes.
+- **M2 contents:** Mapping Definition records, JSON Schema and `MappingSerializer`; `IJsonSchemaValidator` with a hand-written
+  and a JsonSchema.Net implementation (ADR 0005); `MappingValidator` (ZS2xxx); `XsltGenerator` with the 1.0 emitter,
+  rule-to-line map and overrides; `XslCompiledTransformEngine`, `EngineRegistry`, `TestRunner`, `XmlDiff`,
+  `OutputSchemaValidator`; `ProjectStore`; CLI `generate` and `test`. ADRs 0005-0007; codes ZS2001-ZS2045, ZS3xxx, ZS4xxx.
+- **Fixtures:** 11 scenarios under `tests/Fixtures/scenarios/` (each has `mapping.json`, golden `expected.v1.xslt` and
+  `expected-output.xml`) and the sample project `tests/Fixtures/projects/customer-integration/`.
+- **Deviations from the guide (ADR 0006, proposed):** `status` and `origin` are optional on rules; a repeat rule may carry a
+  `value` (format extension, needs approval); a 2.0 definition returns ZS3002 with no XSLT until the XmlZoat adapter (M6)
+  instead of an XSLT file plus ZS4001.
+- **Not verified:** CI has not run for M2 (only macOS locally). `ZoatStudio.Generator.Tests` has no tests of its own; the
+  generator is covered through the scenario tests in `ZoatStudio.Integration.Tests`. The Web project does not use the
+  mapping pipeline yet. Branch is based on `develop`; PRs target `develop`.
+- **Next:** review M2, commit, open a PR into `develop`, then M3.

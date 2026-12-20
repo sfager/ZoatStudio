@@ -1,0 +1,24 @@
+{
+  "formatVersion": "1.0",
+  "id": "repeating-collection",
+  "name": "Repeat with sort keys",
+  "source": { "root": "Library", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Catalog", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-catalog", "target": "Catalog", "node": "container", "context": "/Library",
+      "children": [
+        { "id": "r-item", "target": "Item", "node": "repeat", "forEach": "Book",
+          "sort": [ { "by": "Title", "order": "desc", "dataType": "text" } ],
+          "children": [
+            { "id": "r-name", "target": "Name", "node": "element", "value": { "kind": "path", "path": "Title" } },
+            { "id": "r-authors", "target": "Authors", "node": "container",
+              "children": [
+                { "id": "r-author", "target": "Author", "node": "repeat", "forEach": "Author", "value": { "kind": "path", "path": "." } }
+              ] }
+          ] }
+      ]
+    }
+  ],
+  "unmapped": { "source": ["/Library/Book/@year", "/Library/Book/Pages"], "target": [] }
+}
