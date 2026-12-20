@@ -73,8 +73,7 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 
 ## Current state
 
-- **Milestone:** M0 (scaffolding) files created on 2026-12-19.
-- **Not yet verified:** the scaffold was written without a .NET SDK available, so it has not been restored, built or
-  tested. First task: run `dotnet restore`, `dotnet build` and `dotnet test`, fix anything that fails, update package
-  versions in `Directory.Packages.props` to current stable releases, then push so CI runs on all three platforms.
-- **Next:** finish M0 acceptance (builds with warnings as errors, CI green), then start M1: Schema analysis.
+- **Milestone:** M0 (scaffolding) verified locally on 2026-12-19: `dotnet restore`, `dotnet build` (0 warnings, Debug and
+  Release) and `dotnet test` pass. Package versions in `Directory.Packages.props` are current stable releases.
+- **Pending:** CI result on all three platforms for the `m0-scaffolding` branch. M0 is done when it is green.
+- **Next:** stop for review, then start M1: Schema analysis.
