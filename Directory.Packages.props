@@ -1,0 +1,27 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!--
+    Only packages named in docs/IMPLEMENTATION_GUIDE.md may be added here,
+    and only when the milestone that needs them starts. Ask Stephen before adding any other package.
+    Versions verified against nuget.org on 2026-12-19.
+  -->
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="NUnit" Version="5.0.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
+    <PackageVersion Include="NUnit.Analyzers" Version="4.16.0" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
+  </ItemGroup>
+
+  <!--
+    Added at their milestone (see the guide):
+      M1  System.CommandLine (Cli)
+      M3  Microsoft.Extensions.AI and provider packages (confirm versions with Stephen)
+      M4  MudBlazor, bUnit
+      M5  BlazorMonaco
+      M6  XmlZoat (local NuGet package source, see nuget.config)
+  -->
+</Project>

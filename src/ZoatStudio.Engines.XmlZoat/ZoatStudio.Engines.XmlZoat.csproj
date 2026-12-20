@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- M6: add <PackageReference Include="XmlZoat" /> from the local package source (see nuget.config). -->
+
+  <ItemGroup>
+    <ProjectReference Include="../ZoatStudio.Core/ZoatStudio.Core.csproj" />
+  </ItemGroup>
+</Project>

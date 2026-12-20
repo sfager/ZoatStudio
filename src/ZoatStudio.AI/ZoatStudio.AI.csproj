@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../ZoatStudio.Core/ZoatStudio.Core.csproj" />
+    <ProjectReference Include="../ZoatStudio.Schema/ZoatStudio.Schema.csproj" />
+    <ProjectReference Include="../ZoatStudio.Mapping/ZoatStudio.Mapping.csproj" />
+  </ItemGroup>
+</Project>

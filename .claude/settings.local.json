@@ -1,0 +1,23 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "includeCoAuthoredBy": false,
+  "permissions": {
+    "allow": [
+      "Bash(dotnet test *)",
+      "Bash(sed -E 's/\\\\[C:.*//')",
+      "Bash(XMLZOAT_UPDATE_CONFORMANCE_DOC=true dotnet test tests/XmlZoat.Conformance -f net8.0)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(sed -i 's/    public AtomicValue Cast/    public object Cast/' bench/XmlZoat.Benchmarks/Core/AtomicValueBenchmarks.cs)",
+      "Bash(dotnet build *)",
+      "Bash(dotnet run *)",
+      "Bash(git checkout *)",
+      "Bash(git pull *)",
+      "Bash(git push *)"
+    ]
+  }
+}
