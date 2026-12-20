@@ -1,0 +1,31 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="global.json" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="nuget.config" />
+    <File Path=".editorconfig" />
+    <File Path="CLAUDE.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/ZoatStudio.Core/ZoatStudio.Core.csproj" />
+    <Project Path="src/ZoatStudio.Schema/ZoatStudio.Schema.csproj" />
+    <Project Path="src/ZoatStudio.Mapping/ZoatStudio.Mapping.csproj" />
+    <Project Path="src/ZoatStudio.Generator/ZoatStudio.Generator.csproj" />
+    <Project Path="src/ZoatStudio.Engines/ZoatStudio.Engines.csproj" />
+    <Project Path="src/ZoatStudio.Engines.XmlZoat/ZoatStudio.Engines.XmlZoat.csproj" />
+    <Project Path="src/ZoatStudio.AI/ZoatStudio.AI.csproj" />
+    <Project Path="src/ZoatStudio.Projects/ZoatStudio.Projects.csproj" />
+    <Project Path="src/ZoatStudio.Cli/ZoatStudio.Cli.csproj" />
+    <Project Path="src/ZoatStudio.Web/ZoatStudio.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ZoatStudio.Schema.Tests/ZoatStudio.Schema.Tests.csproj" />
+    <Project Path="tests/ZoatStudio.Mapping.Tests/ZoatStudio.Mapping.Tests.csproj" />
+    <Project Path="tests/ZoatStudio.Generator.Tests/ZoatStudio.Generator.Tests.csproj" />
+    <Project Path="tests/ZoatStudio.Engines.Tests/ZoatStudio.Engines.Tests.csproj" />
+    <Project Path="tests/ZoatStudio.AI.Tests/ZoatStudio.AI.Tests.csproj" />
+    <Project Path="tests/ZoatStudio.Web.Tests/ZoatStudio.Web.Tests.csproj" />
+    <Project Path="tests/ZoatStudio.Integration.Tests/ZoatStudio.Integration.Tests.csproj" />
+  </Folder>
+</Solution>

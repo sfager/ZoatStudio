@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Core references nothing: no project references and no packages. Enforced by CoreDependencyTests. -->
+</Project>

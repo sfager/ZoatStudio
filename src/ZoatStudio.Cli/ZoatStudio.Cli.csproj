@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>zoatstudio</AssemblyName>
+    <RootNamespace>ZoatStudio.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ZoatStudio.Core/ZoatStudio.Core.csproj" />
+    <ProjectReference Include="../ZoatStudio.Schema/ZoatStudio.Schema.csproj" />
+    <ProjectReference Include="../ZoatStudio.Mapping/ZoatStudio.Mapping.csproj" />
+    <ProjectReference Include="../ZoatStudio.Generator/ZoatStudio.Generator.csproj" />
+    <ProjectReference Include="../ZoatStudio.Engines/ZoatStudio.Engines.csproj" />
+    <ProjectReference Include="../ZoatStudio.AI/ZoatStudio.AI.csproj" />
+    <ProjectReference Include="../ZoatStudio.Projects/ZoatStudio.Projects.csproj" />
+  </ItemGroup>
+</Project>
