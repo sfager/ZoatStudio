@@ -239,14 +239,14 @@ A Mapping Definition is a JSON file (`*.mapping.json`, format version `1.0`) who
 | `id` | yes | Stable identifier, unique in the file; used by overrides, diagnostics and trace comments |
 | `target` | yes | Target node name, relative to the parent rule; prefix `@` for attributes; QName with a declared prefix for namespaces |
 | `node` | yes | `element`, `attribute`, `container` or `repeat` |
-| `value` | for `element`, `attribute` | A value expression (below) |
+| `value` | for `element`, `attribute`; for `repeat` without children | A value expression (below). On a `repeat` rule it gives the text of each item, for repeating simple elements |
 | `context` | no | Source XPath that becomes the context node for children; relative to the parent context |
 | `forEach` | for `repeat` | Source XPath selecting the items; one target node is produced per item |
 | `sort` | no | For `repeat`: list of `{ "by": xpath, "order": "asc" or "desc", "dataType": "text" or "number" }` |
 | `emitWhen` | no | XPath test; the node is produced only when it is true |
 | `children` | for `container`, `repeat` | Child rules, in target document order |
-| `status` | yes | `suggested`, `approved` or `rejected`; rejected rules are not generated |
-| `origin` | yes | `ai` or `user` |
+| `status` | no, default `approved` | `suggested`, `approved` or `rejected`; rejected rules are not generated |
+| `origin` | no, default `user` | `ai` or `user` |
 | `confidence`, `rationale` | AI rules | 0 to 1, and one sentence of reasoning |
 | `notes` | no | Free text from the user |
 
@@ -619,7 +619,7 @@ XSLT runs behind `IXsltEngine`, and the engine is chosen by the definition’s X
 | XmlZoat | `ZoatStudio.Engines.XmlZoat` | 2.0 (1.0 through its `XslCompiledTransform`-compatible facade) | Stephen’s library (github.com/sfager/xmlzoat). Referenced as a NuGet package from a local package source |
 | Saxon | not planned | 2.0, 3.0 | Not added. XSLT 3.0 support is planned in XmlZoat |
 
-`EngineRegistry` returns the engines that support a version, and the project settings pick the default for each version. Until the XmlZoat adapter exists, 2.0 definitions produce an XSLT file plus diagnostic ZS4001 (“no engine available for XSLT 2.0”) rather than failing.
+`EngineRegistry` returns the engines that support a version, and the project settings pick the default for each version. Until the XmlZoat adapter exists there is no 2.0 emitter, so generating a 2.0 definition returns diagnostic ZS3002 and no XSLT; `EngineRegistry` returns ZS4001 (“no engine available for XSLT 2.0”) if a 2.0 stylesheet is run anyway.
 
 Each engine returns:
 

@@ -1,6 +1,6 @@
 # 0006: Mapping model and generator choices made in M2
 
-- Status: proposed (items 8 and 10 need a decision from Stephen before this is accepted)
+- Status: accepted (items 1, 8 and 10 were confirmed by Stephen on 2026-12-20; the guide is amended to match)
 - Date: 2026-12-20
 - Milestone: M2
 
@@ -26,13 +26,13 @@ examples and its text disagree.
 7. **`SecureXml`, `FolderRestrictedResolver` and `XsltFragment` moved to `ZoatStudio.Core.Xml`**, and `SchemaPathResolver` to
    `ZoatStudio.Core.Schema`, so Schema, Mapping, Generator and Engines share one secure reader.
 8. **The XSLT 2.0 emitter is deferred to M6** with the XmlZoat adapter. Until then a 2.0 definition returns ZS3002 and no XSLT.
-   The guide's wording "produce an XSLT file plus ZS4001" is not followed: writing a 2.0 file nothing can run adds nothing.
+   The guide's earlier wording (an XSLT file plus ZS4001) was replaced: writing a 2.0 file nothing can run adds nothing.
 9. **Function semantics in 1.0:** `trim` is `normalize-space` (it also collapses inner runs of whitespace), and
    `upper`/`lower` use `translate` over the ASCII letters only. Both are documented limits of 1.0, and part of the
    reason XSLT 2.0 becomes the default once available.
 10. **A repeat rule may carry a value**, used for repeating simple elements such as `Author`. It is written as the item's text.
-    The guide allows `value` only on element and attribute rules, so this extends the Mapping Definition format and needs
-    approval. Without it a repeating simple element (a list of `Author` strings) cannot be mapped at all.
+    The guide now allows `value` on a `repeat` rule without children. Without it a repeating simple element (a list of
+    `Author` strings) cannot be mapped at all. Existing documents keep their meaning, so `formatVersion` stays `1.0`.
 
 ## Consequences
 

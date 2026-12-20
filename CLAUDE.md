@@ -85,9 +85,8 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
   `OutputSchemaValidator`; `ProjectStore`; CLI `generate` and `test`. ADRs 0005-0007; codes ZS2001-ZS2045, ZS3xxx, ZS4xxx.
 - **Fixtures:** 11 scenarios under `tests/Fixtures/scenarios/` (each has `mapping.json`, golden `expected.v1.xslt` and
   `expected-output.xml`) and the sample project `tests/Fixtures/projects/customer-integration/`.
-- **Deviations from the guide (ADR 0006, proposed):** `status` and `origin` are optional on rules; a repeat rule may carry a
-  `value` (format extension, needs approval); a 2.0 definition returns ZS3002 with no XSLT until the XmlZoat adapter (M6)
-  instead of an XSLT file plus ZS4001.
+- **Settled in ADR 0006 (guide amended):** `status` and `origin` are optional on rules; a repeat rule without children may
+  carry a `value`; a 2.0 definition returns ZS3002 with no XSLT until the XmlZoat adapter (M6).
 - **Not verified:** CI has not run for M2 (only macOS locally). `ZoatStudio.Generator.Tests` has no tests of its own; the
   generator is covered through the scenario tests in `ZoatStudio.Integration.Tests`. The Web project does not use the
   mapping pipeline yet. Branch is based on `develop`; PRs target `develop`.
