@@ -77,8 +77,8 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 
 ## Current state
 
-- **Milestones:** M0 and M1 are merged into `develop` (PR #3). M2 is built on branch `m2-mapping-generator` and is **not
-  committed yet**; it is waiting for review. Full `dotnet build -c Release` has 0 warnings and `dotnet test` passes.
+- **Milestones:** M0, M1 and M2 are merged into `develop` (PRs #3 and #4). CI passed on Ubuntu, macOS and Windows for M2.
+  Release build has 0 warnings and `dotnet test` passes.
 - **M2 contents:** Mapping Definition records, JSON Schema and `MappingSerializer`; `IJsonSchemaValidator` with a hand-written
   and a JsonSchema.Net implementation (ADR 0005); `MappingValidator` (ZS2xxx); `XsltGenerator` with the 1.0 emitter,
   rule-to-line map and overrides; `XslCompiledTransformEngine`, `EngineRegistry`, `TestRunner`, `XmlDiff`,
@@ -87,7 +87,7 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
   `expected-output.xml`) and the sample project `tests/Fixtures/projects/customer-integration/`.
 - **Settled in ADR 0006 (guide amended):** `status` and `origin` are optional on rules; a repeat rule without children may
   carry a `value`; a 2.0 definition returns ZS3002 with no XSLT until the XmlZoat adapter (M6).
-- **Not verified:** CI has not run for M2 (only macOS locally). `ZoatStudio.Generator.Tests` has no tests of its own; the
+- **Not verified:** `ZoatStudio.Generator.Tests` has no tests of its own; the
   generator is covered through the scenario tests in `ZoatStudio.Integration.Tests`. The Web project does not use the
   mapping pipeline yet. Branch is based on `develop`; PRs target `develop`.
-- **Next:** review M2, commit, open a PR into `develop`, then M3.
+- **Next:** M3, AI mapping analysis (guide: Milestones).
