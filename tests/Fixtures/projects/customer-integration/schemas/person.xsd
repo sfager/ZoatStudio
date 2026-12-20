@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="Person">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="FullName" type="xs:string" />
+        <xs:element name="Location" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="StreetAddress" type="xs:string" />
+              <xs:element name="CityName" type="xs:string" minOccurs="0" />
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

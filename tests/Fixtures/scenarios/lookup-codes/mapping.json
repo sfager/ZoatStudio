@@ -1,0 +1,25 @@
+{
+  "formatVersion": "1.0",
+  "id": "lookup-codes",
+  "name": "Lookup tables, parameters and default",
+  "source": { "root": "Order", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Shipment", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "parameters": [ { "name": "defaultCountry", "type": "string", "default": "NO-COUNTRY" } ],
+  "lookupTables": [
+    { "name": "countries", "entries": { "US": "USA", "GB": "United Kingdom" }, "default": "UNKNOWN" },
+    { "name": "statuses", "entries": { "O": "open", "C": "closed" }, "default": "unknown" }
+  ],
+  "rules": [
+    {
+      "id": "r-shipment", "target": "Shipment", "node": "container", "context": "/Order",
+      "children": [
+        { "id": "r-country", "target": "CountryName", "node": "element",
+          "value": { "kind": "lookup", "table": "countries", "key": { "kind": "path", "path": "Country" } } },
+        { "id": "r-status", "target": "StatusText", "node": "element",
+          "value": { "kind": "lookup", "table": "statuses", "key": { "kind": "path", "path": "Status" } } },
+        { "id": "r-fallback", "target": "Fallback", "node": "element",
+          "value": { "kind": "func", "name": "default", "args": [ { "kind": "path", "path": "Alt" }, { "kind": "param", "name": "defaultCountry" } ] } }
+      ]
+    }
+  ]
+}

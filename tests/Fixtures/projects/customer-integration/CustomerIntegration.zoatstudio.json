@@ -1,0 +1,15 @@
+{
+  "formatVersion": "1.0",
+  "name": "Customer integration",
+  "mappings": [
+    "mappings/customer-to-person.mapping.json"
+  ],
+  "engines": {
+    "1.0": "xslcompiledtransform",
+    "2.0": "xmlzoat"
+  },
+  "ai": {
+    "profile": "default",
+    "shareSampleValues": true
+  }
+}

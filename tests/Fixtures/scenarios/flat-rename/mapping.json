@@ -1,0 +1,21 @@
+{
+  "formatVersion": "1.0",
+  "id": "flat-rename",
+  "name": "Flat rename",
+  "source": { "root": "Employee", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Person", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-person",
+      "target": "Person",
+      "node": "container",
+      "context": "/Employee",
+      "children": [
+        { "id": "r-first", "target": "FirstName", "node": "element", "value": { "kind": "path", "path": "GivenName" } },
+        { "id": "r-last", "target": "LastName", "node": "element", "value": { "kind": "path", "path": "FamilyName" } },
+        { "id": "r-email", "target": "EmailAddress", "node": "element", "value": { "kind": "path", "path": "Email" } },
+        { "id": "r-source", "target": "Source", "node": "element", "value": { "kind": "const", "value": "employee-feed" } }
+      ]
+    }
+  ]
+}

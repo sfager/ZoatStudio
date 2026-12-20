@@ -7,7 +7,25 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ZoatStudio.Integration.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!--
+      JsonSchema.Net is the default JSON Schema validator while developing. Its binary release carries the Open Source
+      Maintenance Fee agreement, so a build can leave it out: dotnet build -p:UseJsonSchemaNet=false
+      (the hand-written validator is then used). See docs/decisions/0005-json-schema-validation.md.
+    -->
+    <UseJsonSchemaNet Condition="'$(UseJsonSchemaNet)' == ''">true</UseJsonSchemaNet>
+    <DefineConstants Condition="'$(UseJsonSchemaNet)' == 'true'">$(DefineConstants);ZOATSTUDIO_JSONSCHEMANET</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseJsonSchemaNet)' == 'true'">
+    <ProjectReference Include="../ZoatStudio.Mapping.JsonSchemaNet/ZoatStudio.Mapping.JsonSchemaNet.csproj" />
   </ItemGroup>
 
   <ItemGroup>

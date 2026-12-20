@@ -1,0 +1,17 @@
+{
+  "formatVersion": "1.0",
+  "id": "optional-required",
+  "name": "Optional source nodes",
+  "source": { "root": "Order", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Shipment", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-shipment", "target": "Shipment", "node": "container", "context": "/Order",
+      "children": [
+        { "id": "r-number", "target": "Number", "node": "element", "value": { "kind": "path", "path": "Id" } },
+        { "id": "r-comment", "target": "Comment", "node": "element", "value": { "kind": "path", "path": "Note" } },
+        { "id": "r-reference", "target": "Reference", "node": "element", "value": { "kind": "path", "path": "Ref" } }
+      ]
+    }
+  ]
+}

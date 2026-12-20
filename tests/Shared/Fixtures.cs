@@ -1,7 +1,7 @@
-namespace ZoatStudio.Schema.Tests;
+namespace ZoatStudio.Tests.Shared;
 
 /// <summary>Finds the shared fixtures and compares output with golden files.</summary>
-internal static class Fixtures
+public static class Fixtures
 {
     private static readonly Lazy<string> Root = new(FindFixtureRoot);
 

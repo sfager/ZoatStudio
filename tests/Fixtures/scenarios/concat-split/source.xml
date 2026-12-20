@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Customer>
+  <FirstName>Ada</FirstName>
+  <MiddleName></MiddleName>
+  <LastName>Lovelace</LastName>
+  <Street>1 Main St</Street>
+  <Unit/>
+  <City>London</City>
+</Customer>

@@ -1,0 +1,16 @@
+{
+  "formatVersion": "1.0",
+  "id": "namespaces",
+  "name": "Different namespaces and prefixes",
+  "source": { "root": "c:Customer", "namespaces": { "c": "urn:example:customer" }, "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "p:Person", "namespaces": { "p": "urn:example:person" }, "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-person", "target": "p:Person", "node": "container", "context": "/c:Customer",
+      "children": [
+        { "id": "r-name", "target": "p:FullName", "node": "element", "value": { "kind": "path", "path": "c:Name" } },
+        { "id": "r-town", "target": "p:Town", "node": "element", "value": { "kind": "path", "path": "c:City" } }
+      ]
+    }
+  ]
+}

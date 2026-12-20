@@ -1,0 +1,22 @@
+{
+  "formatVersion": "1.0",
+  "id": "concat-split",
+  "name": "Concat with separator and skipEmpty",
+  "source": { "root": "Customer", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Contact", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-contact", "target": "Contact", "node": "container", "context": "/Customer",
+      "children": [
+        { "id": "r-name", "target": "FullName", "node": "element",
+          "value": { "kind": "concat", "separator": " ", "skipEmpty": true,
+                     "parts": [ { "kind": "path", "path": "FirstName" }, { "kind": "path", "path": "MiddleName" }, { "kind": "path", "path": "LastName" } ] } },
+        { "id": "r-address", "target": "Address", "node": "element",
+          "value": { "kind": "concat", "separator": ", ", "skipEmpty": true,
+                     "parts": [ { "kind": "path", "path": "Street" }, { "kind": "path", "path": "Unit" }, { "kind": "path", "path": "City" } ] } },
+        { "id": "r-label", "target": "Label", "node": "element",
+          "value": { "kind": "concat", "parts": [ { "kind": "const", "value": "Customer: " }, { "kind": "path", "path": "FirstName" } ] } }
+      ]
+    }
+  ]
+}

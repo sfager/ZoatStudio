@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Receipt>
+  <DateEU>15/03/2024</DateEU>
+  <DateUS>03/15/2024</DateUS>
+  <DateIso>2024-03-15</DateIso>
+  <AmountFormatted>1,234.57</AmountFormatted>
+  <AmountRounded>1234.57</AmountRounded>
+  <QtyPadded>00007</QtyPadded>
+  <NameUpper>ADA LOVELACE</NameUpper>
+  <Initial>A</Initial>
+  <CodeClean>AB12</CodeClean>
+</Receipt>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Person>
+  <FirstName>Ada</FirstName>
+  <LastName>Lovelace</LastName>
+  <EmailAddress>ada@example.com</EmailAddress>
+  <Source>employee-feed</Source>
+</Person>
