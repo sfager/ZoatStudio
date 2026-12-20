@@ -173,6 +173,8 @@ internal sealed partial class Xslt10Emitter(XmlWriter writer, IReadOnlyDictionar
 
     private void EmitSkipEmptyConcat(ConcatExpr concat)
     {
+        // A constant the author wrote is never "missing data": a non-empty one is always written, even if it is only a space,
+        // and always counts as present when deciding whether a separator is needed.
         var variables = new List<string>();
         foreach (var part in concat.Parts)
         {
@@ -184,19 +186,34 @@ internal sealed partial class Xslt10Emitter(XmlWriter writer, IReadOnlyDictionar
             writer.WriteEndElement();
         }
 
+        var alwaysPresent = concat.Parts.Select(p => p is ConstExpr { Value.Length: > 0 }).ToList();
         for (var i = 0; i < variables.Count; i++)
         {
-            writer.WriteStartElement("xsl", "if", XslNamespace);
-            writer.WriteAttributeString("test", $"normalize-space({variables[i]}) != ''");
-            if (i > 0 && concat.Separator.Length > 0)
+            var needsTest = !alwaysPresent[i];
+            if (needsTest)
             {
                 writer.WriteStartElement("xsl", "if", XslNamespace);
-                writer.WriteAttributeString("test", string.Join(" or ", variables.Take(i).Select(v => $"normalize-space({v}) != ''")));
-                EmitText(new ConstExpr(concat.Separator));
-                writer.WriteEndElement();
+                writer.WriteAttributeString("test", $"normalize-space({variables[i]}) != ''");
+            }
+            if (i > 0 && concat.Separator.Length > 0)
+            {
+                if (alwaysPresent.Take(i).Any(present => present))
+                {
+                    EmitText(new ConstExpr(concat.Separator));   // an earlier part is certainly there
+                }
+                else
+                {
+                    writer.WriteStartElement("xsl", "if", XslNamespace);
+                    writer.WriteAttributeString("test", string.Join(" or ", variables.Take(i).Select(v => $"normalize-space({v}) != ''")));
+                    EmitText(new ConstExpr(concat.Separator));
+                    writer.WriteEndElement();
+                }
             }
             ValueOf(variables[i]);
-            writer.WriteEndElement();
+            if (needsTest)
+            {
+                writer.WriteEndElement();
+            }
         }
     }
 

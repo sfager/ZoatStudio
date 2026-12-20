@@ -53,6 +53,53 @@ public class CoreDependencyTests
         Assert.That(packageReferences, Is.Empty);
     }
 
+    [Test]
+    public void TestCoreAssemblyReferences_WhenLoaded_ContainNoMicrosoftExtensionsAssembly()
+    {
+        // Arrange
+        var coreAssembly = CoreAssembly.Assembly;
+
+        // Act
+        var extensions = coreAssembly.GetReferencedAssemblies()
+            .Select(reference => reference.Name ?? string.Empty)
+            .Where(name => name.StartsWith("Microsoft.Extensions.", StringComparison.Ordinal))
+            .ToList();
+
+        // Assert
+        Assert.That(extensions, Is.Empty);
+    }
+
+    [Test]
+    public void TestAiProject_WhenParsed_ReferencesOnlyTheChatAbstractionPackage()
+    {
+        // Arrange
+        var project = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src/ZoatStudio.AI/ZoatStudio.AI.csproj"));
+
+        // Act
+        var packages = project.Descendants("PackageReference").Select(p => (string?)p.Attribute("Include")).ToList();
+        var projects = project.Descendants("ProjectReference").Select(p => Path.GetFileNameWithoutExtension((string?)p.Attribute("Include"))).ToList();
+
+        // Assert
+        Assert.That(packages, Is.EqualTo(new[] { "Microsoft.Extensions.AI" }));
+        Assert.That(projects, Is.SubsetOf(new[] { "ZoatStudio.Core", "ZoatStudio.Schema", "ZoatStudio.Mapping" }));
+    }
+
+    [Test]
+    public void TestAiAssembly_WhenLoaded_DoesNotReferenceAnyProviderSdk()
+    {
+        // Arrange
+        var assembly = typeof(ZoatStudio.AI.AiAppSettings).Assembly;
+
+        // Act
+        var providers = assembly.GetReferencedAssemblies()
+            .Select(reference => reference.Name ?? string.Empty)
+            .Where(name => name.StartsWith("OllamaSharp", StringComparison.Ordinal) || name.StartsWith("OpenAI", StringComparison.Ordinal))
+            .ToList();
+
+        // Assert
+        Assert.That(providers, Is.Empty);
+    }
+
     private static XDocument LoadCoreProject()
     {
         var root = FindRepositoryRoot();

@@ -1,0 +1,72 @@
+Sure! Here is the mapping you asked for:
+
+```json
+{
+  "rules": [
+    {
+      "target": "Person",
+      "node": "container",
+      "context": "/Customer",
+      "confidence": 1.7,
+      "rationale": "Customer becomes Person.",
+      "children": [
+        {
+          "target": "FullName",
+          "node": "element",
+          "confidence": 0.95,
+          "rationale": "Target holds a full name; source splits first and last.",
+          "value": {
+            "kind": "concat",
+            "separator": " ",
+            "parts": [
+              {
+                "kind": "path",
+                "path": "FirstName"
+              },
+              {
+                "kind": "path",
+                "path": "LastName"
+              }
+            ]
+          }
+        },
+        {
+          "target": "Location",
+          "node": "container",
+          "context": "Address",
+          "confidence": 0.9,
+          "rationale": "Address maps to Location.",
+          "children": [
+            {
+              "target": "StreetAddress",
+              "node": "element",
+              "confidence": 0.92,
+              "rationale": "Same data.",
+              "value": {
+                "kind": "path",
+                "path": "Street"
+              }
+            },
+            {
+              "target": "CityName",
+              "node": "element",
+              "confidence": 0.6,
+              "rationale": "City and CityName look alike.",
+              "value": {
+                "kind": "path",
+                "path": "City"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "r-person",
+      "status": "approved",
+      "origin": "user"
+    }
+  ],
+  "questions": []
+}
+```
+
+Let me know if you need changes.

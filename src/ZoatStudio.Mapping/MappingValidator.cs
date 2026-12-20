@@ -18,6 +18,9 @@ public sealed partial class MappingValidator : IMappingValidator
         ["padLeft"] = (3, 3), ["formatNumber"] = (2, 2), ["round"] = (1, 2), ["formatDate"] = (2, 2), ["default"] = (2, 2),
     };
 
+    /// <summary>The built-in function names, for prompts and checks that must agree with the validator.</summary>
+    public static IReadOnlyCollection<string> FunctionNames => FunctionArity.Keys;
+
     private static readonly string[] DatePatternsIn10 = ["yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy"];
 
     private static readonly string[] Xslt20OnlyFunctions =

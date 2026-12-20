@@ -1,8 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI" />
     <ProjectReference Include="../ZoatStudio.Core/ZoatStudio.Core.csproj" />
     <ProjectReference Include="../ZoatStudio.Schema/ZoatStudio.Schema.csproj" />
     <ProjectReference Include="../ZoatStudio.Mapping/ZoatStudio.Mapping.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ZoatStudio.AI.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../schemas/ai-mapping-proposal.schema.json" LogicalName="ai-mapping-proposal.schema.json" />
+    <EmbeddedResource Include="Prompts/*.md" LogicalName="Prompts/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

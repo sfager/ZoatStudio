@@ -10,13 +10,32 @@ internal static class AnalyzeCommand
 {
     public static Command Create()
     {
-        var files = new Argument<string[]>("files") { Description = "XSD files (.xsd) and sample XML files (.xml).", Arity = ArgumentArity.OneOrMore };
+        var files = new Argument<string[]>("files")
+        {
+            Description = "XSD files (.xsd) and sample XML files (.xml); with --map, the project folder and the mapping id.",
+            Arity = ArgumentArity.OneOrMore,
+        };
+        var map = new Option<bool>("--map") { Description = "Ask the AI for mapping rules: analyze --map <project> <mapping>. Writes suggested rules into the mapping file." };
+        var hint = new Option<string[]>("--hint") { Description = "A hint for the AI, such as \"Dates in the source are dd/MM/yyyy\". Repeat for several.", AllowMultipleArgumentsPerToken = false };
+        var profile = new Option<string?>("--profile") { Description = "AI profile from settings.json. Default: the project's profile." };
         var root = new Option<string?>("--root") { Description = "Name of the root element when the XSD declares several." };
         var noSamples = new Option<bool>("--no-sample-values") { Description = "Leave sample values out of the outline." };
 
-        var command = new Command("analyze", "Analyze XSD and sample XML files and print the outline.") { files, root, noSamples };
-        command.SetAction(parse => Run(
-            parse.GetValue(files) ?? [], parse.GetValue(root), parse.GetValue(noSamples), Console.Out, Console.Error));
+        var command = new Command("analyze", "Analyze XSD and sample XML files and print the outline, or with --map ask the AI for mapping rules.") { files, root, noSamples, map, hint, profile };
+        command.SetAction(async (parse, cancellationToken) =>
+        {
+            var paths = parse.GetValue(files) ?? [];
+            if (!parse.GetValue(map))
+            {
+                return Run(paths, parse.GetValue(root), parse.GetValue(noSamples), Console.Out, Console.Error);
+            }
+            if (paths.Length != 2)
+            {
+                Console.Error.WriteLine("error: usage: zoatstudio analyze --map <project> <mapping>");
+                return 2;
+            }
+            return await AnalyzeMapCommand.RunAsync(paths[0], paths[1], parse.GetValue(hint) ?? [], parse.GetValue(profile), Console.Out, Console.Error, cancellationToken);
+        });
         return command;
     }
 

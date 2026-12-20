@@ -35,7 +35,7 @@ dotnet restore ZoatStudio.slnx
 dotnet build ZoatStudio.slnx            # warnings are errors
 dotnet test ZoatStudio.slnx
 dotnet run --project src/ZoatStudio.Web # http://localhost:5000
-dotnet run --project src/ZoatStudio.Cli -- <command>   # analyze | generate <project> | test <project>
+dotnet run --project src/ZoatStudio.Cli -- <command>   # analyze [--map <project> <mapping>] | generate <project> | test <project>
 ```
 
 Set `ZOATSTUDIO_SCHEMA_VALIDATOR` to `jsonschemanet` (default) or `handwritten`. Build the CLI with
@@ -62,7 +62,8 @@ Set `ZOATSTUDIO_UPDATE_GOLDEN=1` to accept golden-file changes on purpose.
 | `ZoatStudio.Schema`, `.Mapping`, `.Generator` | Core |
 | `ZoatStudio.Mapping.JsonSchemaNet` | Core, `JsonSchema.Net` (the only project that references it; see ADR 0005) |
 | `ZoatStudio.Engines`, `.Engines.XmlZoat` | Core (+ the XmlZoat package from M6) |
-| `ZoatStudio.AI` | Core, Schema, Mapping, `Microsoft.Extensions.AI` |
+| `ZoatStudio.AI` | Core, Schema, Mapping, `Microsoft.Extensions.AI` (no provider packages) |
+| `ZoatStudio.AI.Providers` | Core, AI, `Microsoft.Extensions.AI.OpenAI`, `OllamaSharp` (ADR 0008) |
 | `ZoatStudio.Projects` | Core, Mapping |
 | `ZoatStudio.Cli`, `ZoatStudio.Web` | any of the above |
 
@@ -77,17 +78,20 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 
 ## Current state
 
-- **Milestones:** M0, M1 and M2 are merged into `develop` (PRs #3 and #4). CI passed on Ubuntu, macOS and Windows for M2.
-  Release build has 0 warnings and `dotnet test` passes.
-- **M2 contents:** Mapping Definition records, JSON Schema and `MappingSerializer`; `IJsonSchemaValidator` with a hand-written
-  and a JsonSchema.Net implementation (ADR 0005); `MappingValidator` (ZS2xxx); `XsltGenerator` with the 1.0 emitter,
-  rule-to-line map and overrides; `XslCompiledTransformEngine`, `EngineRegistry`, `TestRunner`, `XmlDiff`,
-  `OutputSchemaValidator`; `ProjectStore`; CLI `generate` and `test`. ADRs 0005-0007; codes ZS2001-ZS2045, ZS3xxx, ZS4xxx.
-- **Fixtures:** 11 scenarios under `tests/Fixtures/scenarios/` (each has `mapping.json`, golden `expected.v1.xslt` and
-  `expected-output.xml`) and the sample project `tests/Fixtures/projects/customer-integration/`.
-- **Settled in ADR 0006 (guide amended):** `status` and `origin` are optional on rules; a repeat rule without children may
-  carry a `value`; a 2.0 definition returns ZS3002 with no XSLT until the XmlZoat adapter (M6).
-- **Not verified:** `ZoatStudio.Generator.Tests` has no tests of its own; the
-  generator is covered through the scenario tests in `ZoatStudio.Integration.Tests`. The Web project does not use the
-  mapping pipeline yet. Branch is based on `develop`; PRs target `develop`.
-- **Next:** M3, AI mapping analysis (guide: Milestones).
+- **Milestones:** M0, M1 and M2 are merged into `develop`. M3 is built on branch `m3-ai-mapping-analysis` and is **not
+  committed yet**; it is waiting for review. Release build 0 warnings and `dotnet test` exit 0.
+- **Live-model run (done 2026-12-20):** `analyze --map` against local Ollama with `qwen3.5:4b` on the Customer to Person
+  fixture produced a definition that validates, generates and runs (ADR 0009 has the details). Without a hint the 4B model
+  left out a container `context`, and two rules were dropped by the checks (ZS5010); with a hint all five were accepted.
+  Not tried against OpenAI or a larger model.
+- **M3 contents:** `IXmlMappingAnalyzer` / `ITargetSchemaDrafter` (Core); `MappingAnalyzer` (prompt, one repair, ZS5010-5013
+  drops, `MappingMerger`), `TargetSchemaDrafter`, `AiAppSettings` profiles and `FolderAiRunLog` (`ZoatStudio.AI`);
+  `ChatClientFactory` for Ollama and OpenAI (`ZoatStudio.AI.Providers`); `ai-mapping-proposal.schema.json`; prompts
+  `mapping-analysis.v1` and `target-draft.v1`; CLI `analyze --map <project> <mapping> [--hint ...] [--profile ...]`.
+  ADRs 0008 and 0009; codes ZS5001-ZS5020. Recorded replies are in `tests/Fixtures/ai/`.
+- **Packages added (approved 2026-12-20):** `Microsoft.Extensions.AI` 11.1.0, `Microsoft.Extensions.AI.OpenAI` 11.1.0,
+  `OllamaSharp` 5.5.6.
+- **Not verified:** the OpenAI client (only constructed in tests, never called). Schemas of
+  more than 400 nodes are analyzed in one request (ZS5020 warning), not split per subtree (ADR 0009). The Web project does
+  not use the AI pipeline yet. `ZoatStudio.Generator.Tests` still has no tests of its own.
+- **Next:** review M3, commit, open a PR into `develop`, then M4.

@@ -1,0 +1,79 @@
+{
+  "rules": [
+    {
+      "target": "Person",
+      "node": "container",
+      "context": "/Customer",
+      "confidence": 0.95,
+      "rationale": "Maps Customer to Person as the root entity",
+      "notes": "Already approved"
+    },
+    {
+      "target": "FullName",
+      "node": "element",
+      "value": {
+        "kind": "concat",
+        "parts": [
+          {
+            "kind": "path",
+            "path": "FirstName"
+          },
+          {
+            "kind": "path",
+            "path": "LastName"
+          }
+        ],
+        "separator": " ",
+        "skipEmpty": false
+      },
+      "confidence": 0.94,
+      "rationale": "Combines first and last name into full name field",
+      "notes": "Already approved"
+    },
+    {
+      "target": "Location",
+      "node": "container",
+      "context": "Address",
+      "emitWhen": "Address",
+      "confidence": 0.95,
+      "rationale": "Maps Customer Address to Person Location when present",
+      "notes": "Already approved"
+    },
+    {
+      "target": "StreetAddress",
+      "node": "element",
+      "value": {
+        "kind": "path",
+        "path": "Street"
+      },
+      "confidence": 0.95,
+      "rationale": "Maps Customer Street to Person StreetAddress",
+      "notes": "Already approved"
+    },
+    {
+      "target": "CityName",
+      "node": "element",
+      "value": {
+        "kind": "path",
+        "path": "City"
+      },
+      "confidence": 0.95,
+      "rationale": "Maps Customer City to Person CityName",
+      "notes": "New rule"
+    }
+  ],
+  "unmappedSource": [
+    {
+      "path": "/Customer/@id",
+      "reason": "No corresponding identifier in target structure"
+    },
+    {
+      "path": "/Customer/Orders/Order/Total",
+      "reason": "Order information not present in target Person structure"
+    }
+  ],
+  "unmappedTarget": [],
+  "questions": [
+    "Should Customer @id be omitted from output since no ID field exists in Person?"
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "rules": [
+    {
+      "target": "Person",
+      "node": "container",
+      "context": "/Customer",
+      "confidence": 0.97,
+      "rationale": "Customer becomes Person.",
+      "children": [
+        {
+          "target": "FullName",
+          "node": "element",
+          "confidence": 0.8,
+          "rationale": "Surname is not a source node.",
+          "value": {
+            "kind": "concat",
+            "separator": " ",
+            "parts": [
+              {
+                "kind": "path",
+                "path": "FirstName"
+              },
+              {
+                "kind": "path",
+                "path": "Surname"
+              }
+            ]
+          }
+        },
+        {
+          "target": "Nickname",
+          "node": "element",
+          "confidence": 0.5,
+          "rationale": "No such target node.",
+          "value": {
+            "kind": "path",
+            "path": "FirstName"
+          }
+        },
+        {
+          "target": "Location",
+          "node": "container",
+          "context": "Address",
+          "confidence": 0.9,
+          "rationale": "Address maps to Location.",
+          "children": [
+            {
+              "target": "StreetAddress",
+              "node": "element",
+              "confidence": 0.92,
+              "rationale": "Same data.",
+              "value": {
+                "kind": "path",
+                "path": "Street"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unmappedSource": [
+    {
+      "path": "/Customer/@id",
+      "reason": "No identifier in target"
+    },
+    {
+      "path": "/Customer/Orders",
+      "reason": "No orders in target"
+    },
+    {
+      "path": "/Customer/Phone",
+      "reason": "invented"
+    }
+  ],
+  "unmappedTarget": [],
+  "questions": [
+    "Is Address always present?"
+  ]
+}

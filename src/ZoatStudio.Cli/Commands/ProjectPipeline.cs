@@ -49,7 +49,7 @@ internal static class ProjectPipeline
         return new MappingRun(mapping, source, target, generation, diagnostics);
     }
 
-    private static SchemaModel? Analyze(ZoatStudioProject project, DocumentSpec spec, string role, List<Diagnostic> diagnostics)
+    internal static SchemaModel? Analyze(ZoatStudioProject project, DocumentSpec spec, string role, List<Diagnostic> diagnostics)
     {
         var schemas = new List<SchemaSource>();
         var samples = new List<SchemaSource>();

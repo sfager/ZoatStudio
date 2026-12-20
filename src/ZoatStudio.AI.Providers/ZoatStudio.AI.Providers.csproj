@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The only project that references provider SDKs. ZoatStudio.AI depends on IChatClient alone. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
+    <PackageReference Include="OllamaSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ZoatStudio.Core/ZoatStudio.Core.csproj" />
+    <ProjectReference Include="../ZoatStudio.AI/ZoatStudio.AI.csproj" />
+  </ItemGroup>
+</Project>
