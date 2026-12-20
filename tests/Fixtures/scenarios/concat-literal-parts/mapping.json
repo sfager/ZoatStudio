@@ -1,0 +1,23 @@
+{
+  "formatVersion": "1.0",
+  "id": "concat-literal-parts",
+  "name": "Literal parts in a skipEmpty concat",
+  "source": { "root": "Customer", "schemaRef": "source.xsd", "sampleRefs": ["source.xml"] },
+  "target": { "root": "Contact", "schemaRef": "target.xsd", "sampleRefs": ["target.xml"] },
+  "rules": [
+    {
+      "id": "r-contact", "target": "Contact", "node": "container", "context": "/Customer",
+      "children": [
+        { "id": "r-full", "target": "Full", "node": "element",
+          "value": { "kind": "concat", "skipEmpty": true,
+                     "parts": [ { "kind": "path", "path": "First" }, { "kind": "const", "value": " " }, { "kind": "path", "path": "Last" } ] } },
+        { "id": "r-titled", "target": "Titled", "node": "element",
+          "value": { "kind": "concat", "separator": ", ", "skipEmpty": true,
+                     "parts": [ { "kind": "const", "value": "Dr" }, { "kind": "path", "path": "First" }, { "kind": "path", "path": "Middle" }, { "kind": "path", "path": "Last" } ] } },
+        { "id": "r-empty", "target": "Empty", "node": "element",
+          "value": { "kind": "concat", "separator": "-", "skipEmpty": true,
+                     "parts": [ { "kind": "path", "path": "Middle" }, { "kind": "const", "value": "" }, { "kind": "path", "path": "Middle" } ] } }
+      ]
+    }
+  ]
+}

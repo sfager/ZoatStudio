@@ -16,7 +16,12 @@
     <ProjectReference Include="../../src/ZoatStudio.Generator/ZoatStudio.Generator.csproj" />
     <ProjectReference Include="../../src/ZoatStudio.Engines/ZoatStudio.Engines.csproj" />
     <ProjectReference Include="../../src/ZoatStudio.Projects/ZoatStudio.Projects.csproj" />
+    <ProjectReference Include="../../src/ZoatStudio.AI/ZoatStudio.AI.csproj" />
     <ProjectReference Include="../../src/ZoatStudio.Cli/ZoatStudio.Cli.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Shared/Ai/FakeChatClient.cs" Link="FakeChatClient.cs" />
   </ItemGroup>
 
   <ItemGroup>

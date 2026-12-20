@@ -65,7 +65,7 @@ public class ScenarioTests
 
         // Assert
         Assert.That(missing, Is.Empty);
-        Assert.That(Scenarios().Count(), Is.EqualTo(11));
+        Assert.That(Scenarios().Count(), Is.EqualTo(12));
     }
 
     [TestCaseSource(nameof(Scenarios))]

@@ -14,14 +14,16 @@ internal static class Services
         new HandWrittenJsonSchemaValidator(),
     ];
 
-    public static MappingSerializer? CreateSerializer(TextWriter error)
+    public static IJsonSchemaValidator? CreateSchemaValidator(TextWriter error)
     {
         var validator = SchemaValidatorSelector.Select(SchemaValidators, Environment.GetEnvironmentVariable(SchemaValidatorSelector.EnvironmentVariable), out var problem);
         if (validator is null)
         {
             error.WriteLine("error: " + problem);
-            return null;
         }
-        return new MappingSerializer(validator);
+        return validator;
     }
+
+    public static MappingSerializer? CreateSerializer(TextWriter error) =>
+        CreateSchemaValidator(error) is { } validator ? new MappingSerializer(validator) : null;
 }

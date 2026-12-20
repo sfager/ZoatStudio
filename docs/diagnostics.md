@@ -67,3 +67,12 @@ Every diagnostic code with its meaning. Add a row when a code is introduced.
 | ZS4008 | Error | The target XSD could not be loaded to validate the output. |
 | ZS4009 | Error | The expected output of a test case is not readable XML. |
 | ZS4010 | Error | The transform produced output that is not XML. |
+| ZS5001 | Error | The model's reply could not be used, even after one repair request (not JSON, or it does not match `ai-mapping-proposal.schema.json`). The message quotes the last problem. No rules are written. |
+| ZS5002 | Error | The call to the AI provider failed (network, authentication, model not found). The message has the provider's error. No rules are written. |
+| ZS5003 | Error | The AI profile named by the project or `--profile` is not defined in settings.json. |
+| ZS5004 | Error | The model's draft target is not usable XML, even after one repair request: not well-formed, more than one root element, or it has a DOCTYPE (refused for security). |
+| ZS5010 | Warning | A suggested rule was dropped because a source path, target or context it uses does not exist in the schema models, or an unmapped path the model listed does not exist. Hallucinated fields never become mappings. |
+| ZS5011 | Warning | A suggested rule was dropped because it calls an unknown function or gives a function the wrong number of arguments. |
+| ZS5012 | Warning | A suggested rule was dropped because an XPath in it is invalid, or cannot be written in the chosen XSLT version. |
+| ZS5013 | Warning / Error | A suggested rule was dropped for another validation reason (warning). Error when nothing usable remains, for example the proposal has no single root container. |
+| ZS5020 | Warning | The source or target schema has more than 400 nodes. It is analyzed in one request, so the model may miss parts of it (ADR 0009). |
