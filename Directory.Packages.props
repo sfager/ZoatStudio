@@ -16,9 +16,12 @@
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Cli">
+    <PackageVersion Include="System.CommandLine" Version="3.0.1" />
+  </ItemGroup>
+
   <!--
     Added at their milestone (see the guide):
-      M1  System.CommandLine (Cli)
       M3  Microsoft.Extensions.AI and provider packages (confirm versions with Stephen)
       M4  MudBlazor, bUnit
       M5  BlazorMonaco

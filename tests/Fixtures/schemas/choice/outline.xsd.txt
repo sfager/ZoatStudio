@@ -1,0 +1,4 @@
+/Contact             [1..1]
+  Name    xs:string  [1..1]
+  Email   xs:string  [0..1]  choice
+  Phone   xs:string  [0..1]  choice

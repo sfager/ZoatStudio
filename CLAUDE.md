@@ -73,7 +73,11 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 
 ## Current state
 
-- **Milestone:** M0 (scaffolding) verified locally on 2026-12-19: `dotnet restore`, `dotnet build` (0 warnings, Debug and
-  Release) and `dotnet test` pass. Package versions in `Directory.Packages.props` are current stable releases.
-- **Pending:** CI result on all three platforms for the `m0-scaffolding` branch. M0 is done when it is green.
-- **Next:** stop for review, then start M1: Schema analysis.
+- **Milestone:** M1 (schema analysis) implemented on branch `m1-schema-analysis` (off `m0-scaffolding`) on 2026-12-19; not
+  yet committed. `dotnet build` (0 warnings) and `dotnet test` pass.
+- **M1 contents:** Core `Diagnostic` and `SchemaModel` types; `ZoatStudio.Schema` (`XsdSchemaReader`, `SampleSchemaInferrer`,
+  `SchemaModelMerger`, `SchemaOutlineWriter`, `SchemaAnalyzer`); CLI `zoatstudio analyze`; Web `/documents` page;
+  fixtures and golden outlines; ADRs 0003 and 0004; codes ZS1001-ZS1010.
+- **Not verified:** the Documents page upload flow was checked only by rendering the page (no browser, and bUnit arrives in
+  M4). M0's CI has not run yet: it needs a pull request, because `ci.yml` triggers on pull requests and pushes to `main`.
+- **Next:** review M1, open the PR so CI runs on all three platforms, then start M2.

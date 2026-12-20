@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../ZoatStudio.Core/ZoatStudio.Core.csproj" />
     <ProjectReference Include="../ZoatStudio.Schema/ZoatStudio.Schema.csproj" />
     <ProjectReference Include="../ZoatStudio.Mapping/ZoatStudio.Mapping.csproj" />

@@ -1,0 +1,9 @@
+/Customer                   [1..1]
+  @id           xs:int      [1..1]  e.g. 1042
+  FirstName     xs:string   [1..1]  e.g. "John"
+  LastName      xs:string   [1..1]  e.g. "Smith"
+  Address                   [1..1]
+    Street      xs:string   [1..1]  e.g. "123 Main Street"
+    City        xs:string   [1..1]  e.g. "Greenville"
+  Orders/Order              [1..*]  repeating
+    Total       xs:decimal  [1..1]  e.g. 19.99, 5.00

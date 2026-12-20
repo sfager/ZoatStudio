@@ -1,0 +1,5 @@
+/Employee              [1..1]
+  @grade   xs:string   [0..1]
+  @id      xs:int      [1..1]
+  Name     xs:string   [1..1]
+  Salary   xs:decimal  [1..1]

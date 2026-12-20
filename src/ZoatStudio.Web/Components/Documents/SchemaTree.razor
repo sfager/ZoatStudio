@@ -1,0 +1,9 @@
+@using ZoatStudio.Core.Schema
+
+<ul class="tree">
+    <SchemaTreeNode Node="Model.Root" IsRoot="true" />
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public SchemaModel Model { get; set; } = default!;
+}
