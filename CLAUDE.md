@@ -73,11 +73,12 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 
 ## Current state
 
-- **Milestone:** M1 (schema analysis) implemented on branch `m1-schema-analysis` (off `m0-scaffolding`) on 2026-12-19; not
-  yet committed. `dotnet build` (0 warnings) and `dotnet test` pass.
+- **Milestone:** M1 (schema analysis) committed (`f5a7c00`) and pushed on branch `m1-schema-analysis` (off
+  `m0-scaffolding`) on 2026-12-19. Release build (0 warnings) and `dotnet test` pass locally with exit code 0.
 - **M1 contents:** Core `Diagnostic` and `SchemaModel` types; `ZoatStudio.Schema` (`XsdSchemaReader`, `SampleSchemaInferrer`,
   `SchemaModelMerger`, `SchemaOutlineWriter`, `SchemaAnalyzer`); CLI `zoatstudio analyze`; Web `/documents` page;
   fixtures and golden outlines; ADRs 0003 and 0004; codes ZS1001-ZS1010.
-- **Not verified:** the Documents page upload flow was checked only by rendering the page (no browser, and bUnit arrives in
-  M4). M0's CI has not run yet: it needs a pull request, because `ci.yml` triggers on pull requests and pushes to `main`.
-- **Next:** review M1, open the PR so CI runs on all three platforms, then start M2.
+- **Not verified:** CI has never run (M0 or M1): `ci.yml` triggers on pull requests and pushes to `main`, and no PR is open
+  yet. The Documents page upload flow was checked only by rendering the page (no browser; bUnit arrives in M4).
+  `MaxCharactersInDocument` is not yet bound to app settings.
+- **Next:** open the PR so CI runs on all three platforms, review M1, then start M2.
