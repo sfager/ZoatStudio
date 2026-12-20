@@ -1,0 +1,18 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1f2933; }
+main { padding: 1rem 1.5rem; }
+nav.shell { display: flex; gap: 1rem; padding: .6rem 1.5rem; background: #243b53; }
+nav.shell a { color: #f0f4f8; text-decoration: none; }
+.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.panel { border: 1px solid #bcccdc; border-radius: 6px; padding: .75rem 1rem; min-width: 0; }
+.panel h2 { margin-top: 0; font-size: 1.1rem; }
+.diagnostic { font-size: .9rem; margin: .25rem 0; }
+.diagnostic.Error { color: #b30000; }
+.diagnostic.Warning { color: #8a5a00; }
+.diagnostic.Info { color: #334e68; }
+ul.tree, ul.tree ul { list-style: none; margin: 0; padding-left: 1.1rem; }
+ul.tree { padding-left: 0; }
+.node { font-family: ui-monospace, monospace; font-size: .85rem; white-space: nowrap; }
+.node .type { color: #486581; margin-left: .75rem; }
+.node .card { color: #829ab1; margin-left: .5rem; }
+.node .tag { color: #627d98; margin-left: .5rem; font-style: italic; }
+.node .samples { color: #2f6f4f; margin-left: .5rem; }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Product sku="A-100" inStock="true">
+  <Name>Widget</Name>
+  <Price currency="USD">9.50</Price>
+  <Released>2024-03-01</Released>
+  <Updated>2024-03-02T10:30:00Z</Updated>
+</Product>

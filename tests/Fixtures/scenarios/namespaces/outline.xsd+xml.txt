@@ -1,0 +1,5 @@
+xmlns:c="urn:example:customer"
+
+/c:Customer             [1..1]
+  c:Name     xs:string  [1..1]  e.g. "Ada"
+  c:City     xs:string  [0..1]

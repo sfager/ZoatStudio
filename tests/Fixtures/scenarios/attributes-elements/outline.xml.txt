@@ -1,0 +1,8 @@
+/Product                    [1..1]
+  @sku         xs:string    [1..1]  e.g. "A-100"
+  @inStock     xs:boolean   [1..1]  e.g. true
+  Name         xs:string    [1..1]  e.g. "Widget"
+  Price        xs:decimal   [1..1]  e.g. 9.50
+    @currency  xs:string    [1..1]  e.g. "USD"
+  Released     xs:date      [1..1]  e.g. "2024-03-01"
+  Updated      xs:dateTime  [1..1]  e.g. "2024-03-02T10:30:00Z"

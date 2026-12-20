@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Customer id="1042">
+  <FirstName>John</FirstName>
+  <LastName>Smith</LastName>
+  <Address>
+    <Street>123 Main Street</Street>
+    <City>Greenville</City>
+  </Address>
+  <Orders>
+    <Order><Total>19.99</Total></Order>
+    <Order><Total>5.00</Total></Order>
+  </Orders>
+</Customer>

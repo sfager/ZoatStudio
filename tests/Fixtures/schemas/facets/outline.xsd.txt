@@ -1,0 +1,4 @@
+/Ticket               [1..1]
+  Status  xs:string   [1..1]  one of: open|closed
+  Code    xs:string   [1..1]
+  *       xs:anyType  [0..1]

@@ -1,9 +1,13 @@
+using ZoatStudio.Core.Abstractions;
+using ZoatStudio.Schema;
 using ZoatStudio.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddSingleton<ISchemaAnalyzer, SchemaAnalyzer>();
 
 var app = builder.Build();
 

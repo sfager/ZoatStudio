@@ -1,0 +1,6 @@
+/Library                [1..1]
+  Book                  [1..*]  repeating
+    @year   xs:int      [0..1]  e.g. 2001, 1999
+    Title   xs:string   [1..1]  e.g. "Alpha", "Beta", "Gamma"
+    Author  xs:string   [0..*]  repeating  e.g. "Ann", "Bob"
+    Pages   xs:decimal  [0..*]  repeating  e.g. 320, 3.5

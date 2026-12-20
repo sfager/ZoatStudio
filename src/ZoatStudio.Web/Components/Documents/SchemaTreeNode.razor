@@ -1,0 +1,33 @@
+@using ZoatStudio.Core.Schema
+
+<li>
+    <div class="node" title="@Node.Documentation">
+        <span>@(Node.Kind == SchemaNodeKind.Attribute ? "@" : "")@Node.Name</span>
+        @if (Node.DataType.Length > 0)
+        {
+            <span class="type">@Node.DataType</span>
+        }
+        <span class="card">[@Node.MinOccurs..@(Node.MaxOccurs?.ToString() ?? "*")]</span>
+        @if (Node.MaxOccurs is null or > 1) { <span class="tag">repeating</span> }
+        @if (Node.IsChoice) { <span class="tag">choice</span> }
+        @if (Node.IsRecursive) { <span class="tag">recursive</span> }
+        @if (Node.SampleValues.Count > 0)
+        {
+            <span class="samples">e.g. @string.Join(", ", Node.SampleValues.Take(3))</span>
+        }
+    </div>
+    @if (Node.Children.Count > 0)
+    {
+        <ul>
+            @foreach (var child in Node.Children)
+            {
+                <SchemaTreeNode Node="child" />
+            }
+        </ul>
+    }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public SchemaNode Node { get; set; } = default!;
+    [Parameter] public bool IsRoot { get; set; }
+}

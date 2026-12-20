@@ -1,0 +1,54 @@
+@using ZoatStudio.Core.Abstractions
+@using ZoatStudio.Core.Diagnostics
+@using ZoatStudio.Core.Schema
+@inject ISchemaAnalyzer Analyzer
+
+<section class="panel">
+    <h2>@Title</h2>
+    <InputFile OnChange="OnFilesChanged" multiple accept=".xsd,.xml" />
+    @if (_files.Count > 0)
+    {
+        <p>@string.Join(", ", _files.Select(f => f.Name))</p>
+    }
+    @foreach (var diagnostic in _result?.Diagnostics ?? [])
+    {
+        <div class="diagnostic @diagnostic.Severity">@diagnostic.Severity @diagnostic.Code: @diagnostic.Message</div>
+    }
+    @if (_result?.Model is { } model)
+    {
+        <SchemaTree Model="model" />
+    }
+</section>
+
+@code {
+    private const long MaxUploadBytes = 100_000_000;
+
+    private readonly List<SchemaSource> _files = [];
+    private SchemaResult? _result;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    private async Task OnFilesChanged(InputFileChangeEventArgs args)
+    {
+        _files.Clear();
+        var failures = new List<Diagnostic>();
+        foreach (var file in args.GetMultipleFiles(maximumFileCount: 20))
+        {
+            try
+            {
+                await using var stream = file.OpenReadStream(MaxUploadBytes);
+                using var reader = new StreamReader(stream);
+                _files.Add(new SchemaSource(file.Name, await reader.ReadToEndAsync()));
+            }
+            catch (IOException ex)
+            {
+                failures.Add(new Diagnostic(Severity.Error, ZoatStudio.Schema.DiagnosticCodes.NotReadable, $"'{file.Name}' could not be read: {ex.Message}"));
+            }
+        }
+
+        var schemas = _files.Where(f => f.Name.EndsWith(".xsd", StringComparison.OrdinalIgnoreCase)).ToList();
+        var samples = _files.Except(schemas).ToList();
+        var result = await Analyzer.AnalyzeAsync(new SchemaInput(schemas, samples), CancellationToken.None);
+        _result = result with { Diagnostics = [.. failures, .. result.Diagnostics] };
+    }
+}

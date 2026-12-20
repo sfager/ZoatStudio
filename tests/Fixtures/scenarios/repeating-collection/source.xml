@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Library>
+  <Book year="2001"><Title>Alpha</Title><Author>Ann</Author><Author>Bob</Author></Book>
+  <Book year="1999"><Title>Beta</Title></Book>
+  <Book><Title>Gamma</Title><Pages>320</Pages><Pages>3.5</Pages></Book>
+</Library>

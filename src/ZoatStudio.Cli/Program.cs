@@ -1,11 +1,16 @@
+using System.CommandLine;
+using ZoatStudio.Cli.Commands;
+
 namespace ZoatStudio.Cli;
 
 internal static class Program
 {
     private static int Main(string[] args)
     {
-        // M1 replaces this with System.CommandLine commands: analyze, generate, test.
-        Console.WriteLine("zoatstudio: commands are added from milestone M1 (analyze, generate, test).");
-        return args.Length == 0 ? 0 : 1;
+        var root = new RootCommand("Zoat Studio: map XML structures and generate XSLT.")
+        {
+            AnalyzeCommand.Create(),
+        };
+        return root.Parse(args).Invoke();
     }
 }

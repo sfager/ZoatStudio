@@ -1,0 +1,4 @@
+xmlns:k="urn:example:customer"
+
+/k:Customer             [1..1]
+  k:Name     xs:string  [1..1]  e.g. "Ada"
