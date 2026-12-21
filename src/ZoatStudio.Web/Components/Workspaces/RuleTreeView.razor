@@ -1,0 +1,20 @@
+@using ZoatStudio.Core.Schema
+@implements IDisposable
+@inject MappingWorkspace Workspace
+
+<ul class="tree rule-tree">
+    @foreach (var node in Workspace.RuleTree)
+    {
+        <RuleTreeRow Node="node" Open="@(Count(Workspace.Target!.Root) <= SourceTree.LazyAbove)" />
+    }
+</ul>
+
+@code {
+    protected override void OnInitialized() => Workspace.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Workspace.Changed -= OnChanged;
+
+    private static int Count(SchemaNode node) => 1 + node.Children.Sum(Count);
+}

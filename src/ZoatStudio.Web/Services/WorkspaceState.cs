@@ -33,6 +33,9 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
 
     public IReadOnlyList<string> RecentFolders => recent.Get();
 
+    /// <summary>Goes up when the project's files change (open, new, upload), so cached schema models know to reload.</summary>
+    public int FilesVersion { get; private set; }
+
     public event Action? Changed;
 
     // --- project -----------------------------------------------------------------------------------------------
@@ -58,6 +61,7 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
         if (result.Project is { } project && result.Succeeded)
         {
             Project = project;
+            FilesVersion++;
             IsDirty = false;
             SelectedMappingId = SelectedRuleId = SelectedFile = null;
             TestOutput = [];
@@ -71,6 +75,18 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
     {
         if (Project is null)
         {
+            return;
+        }
+        // A mapping that fails the mapping JSON Schema would be written but could not be opened again. Refuse, write nothing.
+        if (store.CheckBeforeSave(Project) is { Count: > 0 } violations)
+        {
+            Diagnostics =
+            [
+                new Diagnostic(Severity.Error, ProjectDiagnosticCodes.SaveRefused,
+                    "Nothing was saved: a mapping is not valid against the mapping schema and could not be opened again. Fix the problems listed below, then save."),
+                .. violations,
+            ];
+            Raise();
             return;
         }
         try
@@ -94,9 +110,19 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
         }
         var (relative, problem) = await store.AddFileAsync(Project, kind, fileName, content, overwrite, cancellationToken).ConfigureAwait(false);
         Diagnostics = problem is null ? Diagnostics : [problem];
+        if (relative is not null)
+        {
+            FilesVersion++;
+        }
         Raise();
         return relative;
     }
+
+    /// <summary>The root element name for the schema and samples picked for one side of a mapping, or null when it cannot be told.</summary>
+    public Task<string?> SuggestRootAsync(string? schemaRef, IReadOnlyList<string> sampleRefs, CancellationToken cancellationToken) =>
+        Project is not { } project
+            ? Task.FromResult<string?>(null)
+            : Task.Run(() => ProjectPipeline.SuggestRoot(project, schemaRef, sampleRefs), cancellationToken);
 
     /// <summary>Adds a mapping with its root container and selects it. The change is in memory until <see cref="SaveAsync"/>.</summary>
     public bool AddMapping(string id, string name, DocumentSpec source, DocumentSpec target)
@@ -119,6 +145,42 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
         Diagnostics = [];
         Raise();
         return true;
+    }
+
+    // --- mapping edits -----------------------------------------------------------------------------------------
+
+    /// <summary>The mapping the Mapping workspace shows: the selected one, else the first.</summary>
+    public LoadedMapping? CurrentMapping =>
+        Project is null ? null : Project.Mappings.FirstOrDefault(m => m.Definition.Id == SelectedMappingId) ?? Project.Mappings.FirstOrDefault();
+
+    public void SelectMapping(string mappingId)
+    {
+        SelectedMappingId = mappingId;
+        SelectedRuleId = null;
+        Raise();
+    }
+
+    public void SelectRule(string? ruleId)
+    {
+        SelectedRuleId = ruleId;
+        Raise();
+    }
+
+    /// <summary>Stores an edited definition, marks the project as having unsaved changes, and tells the components.</summary>
+    public void ReplaceDefinition(string mappingId, MappingDefinition definition, string? selectRule = null)
+    {
+        if (Project is null)
+        {
+            return;
+        }
+        Project = ProjectEditor.WithDefinition(Project, mappingId, definition);
+        IsDirty = true;
+        SelectedMappingId = mappingId;
+        if (selectRule is not null)
+        {
+            SelectedRuleId = selectRule;
+        }
+        Raise();
     }
 
     // --- long operations ---------------------------------------------------------------------------------------

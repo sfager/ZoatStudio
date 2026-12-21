@@ -27,5 +27,9 @@ public static class MappingDiagnosticCodes
     public const string OverrideRule = "ZS2027";
     public const string OverrideShape = "ZS2028";
     public const string XPathSyntax = "ZS2030";
+    public const string DropNotSupported = "ZS2054";
+    public const string DropCardinality = "ZS2055";
+    public const string ContextUnresolved = "ZS2056";
+    public const string UnknownEditTarget = "ZS2057";
     public const string DuplicateName = "ZS2031";
 }

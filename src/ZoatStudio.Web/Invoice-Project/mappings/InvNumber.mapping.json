@@ -1,0 +1,96 @@
+{
+  "formatVersion": "1.0",
+  "id": "InvNumber",
+  "name": "InvoiceNumber",
+  "source": {
+    "root": "Invoice",
+    "namespaces": {},
+    "sampleRefs": [
+      "samples/source/invoice.xml"
+    ]
+  },
+  "target": {
+    "root": "Invoice",
+    "namespaces": {},
+    "schemaRef": "schemas/invoice-output.xsd",
+    "sampleRefs": []
+  },
+  "output": {
+    "xsltVersion": "1.0",
+    "indent": true,
+    "encoding": "UTF-8",
+    "traceComments": true
+  },
+  "rules": [
+    {
+      "id": "r-root",
+      "target": "Invoice",
+      "node": "container",
+      "status": "approved",
+      "origin": "user",
+      "context": "/Invoice",
+      "children": [
+        {
+          "id": "r-invoice-invoicenumber",
+          "target": "InvoiceNumber",
+          "node": "element",
+          "status": "approved",
+          "origin": "user",
+          "value": {
+            "kind": "path",
+            "path": "InvoiceNumber"
+          }
+        },
+        {
+          "id": "r-invoice-invoicedate",
+          "target": "InvoiceDate",
+          "node": "element",
+          "status": "approved",
+          "origin": "user",
+          "value": {
+            "kind": "path",
+            "path": "InvoiceDate"
+          }
+        },
+        {
+          "id": "r-invoice-purchaseordernumber",
+          "target": "PurchaseOrderNumber",
+          "node": "element",
+          "status": "approved",
+          "origin": "user",
+          "value": {
+            "kind": "path",
+            "path": "PurchaseOrderNumber"
+          }
+        },
+        {
+          "id": "r-invoice-shippingaddress",
+          "target": "ShippingAddress",
+          "node": "container",
+          "status": "approved",
+          "origin": "user",
+          "children": [
+            {
+              "id": "r-invoice-shippingaddress-street",
+              "target": "Street",
+              "node": "element",
+              "status": "approved",
+              "origin": "user",
+              "value": {
+                "kind": "path",
+                "path": "Status"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "parameters": [],
+  "lookupTables": [],
+  "unmapped": {
+    "source": [],
+    "target": []
+  },
+  "overrides": []
+}

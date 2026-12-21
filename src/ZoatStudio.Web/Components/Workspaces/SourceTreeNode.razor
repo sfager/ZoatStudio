@@ -1,0 +1,46 @@
+@using ZoatStudio.Core.Schema
+@inject MappingWorkspace Workspace
+
+<li>
+    <div class="node source-node @(Workspace.SelectedSource?.Path == Node.Path && Workspace.SelectedSource.Kind == Node.Kind ? "selected" : "")"
+         draggable="true" data-source="@Node.Path" title="@Node.Documentation"
+         @ondragstart="@(() => Workspace.BeginDrag(Node))" @ondragend="@(() => Workspace.EndDrag())"
+         @onclick="@(() => Workspace.SelectSource(Node))">
+        @if (Node.Children.Count > 0)
+        {
+            <button type="button" class="twisty" @onclick="Toggle" @onclick:stopPropagation="true" aria-label="Expand or collapse" data-toggle>@(_open ? "▾" : "▸")</button>
+        }
+        else
+        {
+            <span class="twisty"></span>
+        }
+        <span>@(Node.Kind == SchemaNodeKind.Attribute ? "@" : "")@Node.Name</span>
+        @if (Node.DataType.Length > 0) { <span class="type">@Node.DataType</span> }
+        <span class="card">[@Node.MinOccurs..@(Node.MaxOccurs?.ToString() ?? "*")]</span>
+        @if (Node.MaxOccurs is null or > 1) { <span class="tag">repeating</span> }
+        @if (Node.SampleValues.Count > 0) { <span class="samples">e.g. @string.Join(", ", Node.SampleValues.Take(3))</span> }
+    </div>
+    @* Children are created only while the node is open, so a large schema does not render every node. *@
+    @if (_open && Node.Children.Count > 0)
+    {
+        <ul>
+            @foreach (var child in Node.Children)
+            {
+                <SourceTreeNode Node="child" Open="@(Open)" />
+            }
+        </ul>
+    }
+</li>
+
+@code {
+    private bool _open;
+
+    [Parameter, EditorRequired] public SchemaNode Node { get; set; } = default!;
+
+    /// <summary>Whether this node (and, passed down, its descendants) starts open.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    protected override void OnInitialized() => _open = Open;
+
+    private void Toggle() => _open = !_open;
+}

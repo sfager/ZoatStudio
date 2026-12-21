@@ -61,6 +61,17 @@ public sealed class MappingSerializer(IJsonSchemaValidator schemaValidator)
         }
     }
 
+    /// <summary>
+    /// Checks an in-memory definition against the mapping JSON Schema, as loading would. Mid-edit states (an empty path, a function
+    /// with no name) fail here; saving them would write a file that cannot be opened again.
+    /// </summary>
+    public IReadOnlyList<Diagnostic> CheckSchema(MappingDefinition definition, string? fileName = null)
+    {
+        var node = JsonSerializer.SerializeToNode(definition, MappingJson.Options);
+        return [.. schemaValidator.Validate(node, MappingSchema.Json, MappingDiagnosticCodes.SchemaViolation)
+            .Select(d => d with { Location = (d.Location ?? new DiagnosticLocation()) with { File = fileName } })];
+    }
+
     /// <summary>Writes the definition with 2-space indentation, stable member order and LF line endings.</summary>
     /// <param name="schemaPath">When given, written as the "$schema" member (the record has no member for it, so it is not kept on load).</param>
     public string Serialize(MappingDefinition definition, string? schemaPath = null)

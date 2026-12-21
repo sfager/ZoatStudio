@@ -21,6 +21,9 @@ public sealed partial class MappingValidator : IMappingValidator
     /// <summary>The built-in function names, for prompts and checks that must agree with the validator.</summary>
     public static IReadOnlyCollection<string> FunctionNames => FunctionArity.Keys;
 
+    /// <summary>How many arguments a built-in function takes, or null for an unknown name.</summary>
+    public static (int Min, int Max)? ArityOf(string function) => FunctionArity.TryGetValue(function, out var arity) ? arity : null;
+
     private static readonly string[] DatePatternsIn10 = ["yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy"];
 
     private static readonly string[] Xslt20OnlyFunctions =
@@ -184,14 +187,11 @@ public sealed partial class MappingValidator : IMappingValidator
             }
 
             // The node the template (or inline element) runs on.
+            // Which path sets the node (forEach or context) is decided in one place, shared with the editor.
             var sourceStack = sourceParent;
-            if (rule.Node == RuleNode.Repeat)
+            if (RuleContexts.ContextPath(rule) is { } contextPath)
             {
-                sourceStack = CheckSourcePath(rule, sourceParent, rule.ForEach, "forEach") ?? sourceParent;
-            }
-            else if (rule.Context is not null)
-            {
-                sourceStack = CheckSourcePath(rule, sourceParent, rule.Context, "context") ?? sourceParent;
+                sourceStack = CheckSourcePath(rule, sourceParent, contextPath, rule.Node == RuleNode.Repeat ? "forEach" : "context") ?? sourceParent;
             }
 
             CheckXPath(rule, rule.EmitWhen, "emitWhen");

@@ -1,0 +1,108 @@
+@using ZoatStudio.Core.Mapping
+@using ZoatStudio.Core.Schema
+@using ZoatStudio.Mapping
+@implements IDisposable
+@inject MappingWorkspace Workspace
+
+<div class="inspector" data-inspector>
+@if (Workspace.SelectedRule is not { } rule || Workspace.Definition is not { } definition)
+{
+    <p class="hint" data-empty="no-rule">Select a rule in the rule tree to edit it, or drop a source node onto a target node to make one.</p>
+}
+else
+{
+    <p><strong data-rule-id>@rule.Id</strong> writes <code>@rule.Target</code>
+        <span class="badge @rule.Status">@rule.Status</span> <span class="badge">@rule.Origin</span>
+        @if (rule.Confidence is { } confidence) { <span class="confidence">confidence @confidence.ToString("0.00")</span> }
+    </p>
+    @if (rule.Rationale is { Length: > 0 } rationale) { <p class="hint">@rationale</p> }
+
+    <label>Node type
+        <select data-field="node" value="@rule.Node.ToString().ToLowerInvariant()" @onchange="@(e => Workspace.SetNodeType(rule.Id, Parse(e)))">
+            @foreach (var node in AllowedNodes(rule))
+            {
+                <option value="@node.ToString().ToLowerInvariant()">@node</option>
+            }
+        </select>
+    </label>
+
+    @if (rule.Node == RuleNode.Repeat)
+    {
+        <label>For each (source XPath) <input type="text" data-field="forEach" value="@rule.ForEach" @onchange="@(e => Edit(rule, r => r with { ForEach = Text(e) }))" /></label>
+        <fieldset data-sort-keys>
+            <legend>Sort keys</legend>
+            @for (var i = 0; i < (rule.Sort?.Count ?? 0); i++)
+            {
+                var at = i;
+                var key = rule.Sort![at];
+                <div class="sort-key">
+                    <input type="text" data-field="@($"sort[{at}].by")" aria-label="Sort by" value="@key.By" @onchange="@(e => EditSort(rule, at, key with { By = Text(e) }))" />
+                    <select data-field="@($"sort[{at}].order")" aria-label="Order" value="@key.Order.ToString().ToLowerInvariant()" @onchange="@(e => EditSort(rule, at, key with { Order = Enum.Parse<SortOrder>(Text(e), true) }))">
+                        <option value="asc">Ascending</option><option value="desc">Descending</option>
+                    </select>
+                    <select data-field="@($"sort[{at}].dataType")" aria-label="Data type" value="@key.DataType.ToString().ToLowerInvariant()" @onchange="@(e => EditSort(rule, at, key with { DataType = Enum.Parse<SortDataType>(Text(e), true) }))">
+                        <option value="text">Text</option><option value="number">Number</option>
+                    </select>
+                    <button type="button" data-action="@($"sort[{at}].remove")" @onclick="@(() => Edit(rule, r => r with { Sort = r.Sort!.Where((_, n) => n != at).ToList() is { Count: > 0 } kept ? kept : null }))">Remove</button>
+                </div>
+            }
+            <button type="button" data-action="sort.add" @onclick="@(() => Edit(rule, r => r with { Sort = [.. r.Sort ?? [], new SortKey(".")] }))">Add sort key</button>
+        </fieldset>
+    }
+    else
+    {
+        <label>Context (source XPath for this rule's children) <input type="text" data-field="context" value="@rule.Context" @onchange="@(e => Edit(rule, r => r with { Context = Optional(e) }))" /></label>
+    }
+
+    @if (rule.Node is RuleNode.Element or RuleNode.Attribute || rule is { Node: RuleNode.Repeat, Children: null })
+    {
+        <fieldset>
+            <legend>Value</legend>
+            @if (rule.Value is { } value)
+            {
+                <ValueExprEditor Path="value" Value="value" Definition="definition" ValueChanged="@(v => Workspace.SetValue(rule.Id, v))" />
+            }
+            else
+            {
+                <button type="button" data-action="value.add" @onclick="@(() => Workspace.SetValue(rule.Id, new PathExpr(".")))">Add a value</button>
+            }
+        </fieldset>
+    }
+
+    <label>Emit only when (XPath) <input type="text" data-field="emitWhen" value="@rule.EmitWhen" @onchange="@(e => Edit(rule, r => r with { EmitWhen = Optional(e) }))" /></label>
+    <label>Notes <textarea data-field="notes" @onchange="@(e => Edit(rule, r => r with { Notes = Optional(e) }))">@rule.Notes</textarea></label>
+    <button type="button" class="danger" data-action="delete-rule" @onclick="@(() => Workspace.Remove(rule.Id))">Delete rule</button>
+}
+</div>
+
+@code {
+    protected override void OnInitialized() => Workspace.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Workspace.Changed -= OnChanged;
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+
+    private static string? Optional(ChangeEventArgs e) => string.IsNullOrWhiteSpace(e.Value?.ToString()) ? null : e.Value!.ToString();
+
+    private static RuleNode Parse(ChangeEventArgs e) => Enum.Parse<RuleNode>(Text(e), true);
+
+    private void Edit(MappingRule rule, Func<MappingRule, MappingRule> change) => Workspace.Update(rule.Id, change);
+
+    private void EditSort(MappingRule rule, int at, SortKey key) =>
+        Workspace.Update(rule.Id, r => r with { Sort = [.. (r.Sort ?? []).Select((k, n) => n == at ? key : k)] });
+
+    /// <summary>The node types that fit the target node; all four when the rule's target is not in the schema.</summary>
+    private IEnumerable<RuleNode> AllowedNodes(MappingRule rule)
+    {
+        var schema = Workspace.SchemaNodeOf(rule.Id);
+        var allowed = schema switch
+        {
+            null => [RuleNode.Element, RuleNode.Attribute, RuleNode.Container, RuleNode.Repeat],
+            { Kind: SchemaNodeKind.Attribute } => [RuleNode.Attribute],
+            _ => (List<RuleNode>)[schema.Children.Count > 0 ? RuleNode.Container : RuleNode.Element, .. schema.MaxOccurs is null or > 1 ? new[] { RuleNode.Repeat } : []],
+        };
+        return allowed.Contains(rule.Node) ? allowed : [.. allowed, rule.Node];
+    }
+}

@@ -112,10 +112,18 @@ public static class ProjectPipeline
         {
             return null;
         }
-        var root = spec.Root.Contains(':') ? spec.Root[(spec.Root.IndexOf(':') + 1)..] : spec.Root;
+        // A blank root means "find it": used when suggesting the root element of a schema or sample the user just picked.
+        var root = string.IsNullOrWhiteSpace(spec.Root) ? null : spec.Root.Contains(':') ? spec.Root[(spec.Root.IndexOf(':') + 1)..] : spec.Root;
         var result = new SchemaAnalyzer().Analyze(new SchemaInput(schemas, samples, schemas.Count > 0 ? root : null));
         diagnostics.AddRange(result.Diagnostics);
         return result.Model;
+    }
+
+    /// <summary>The root element name of the picked schema and samples, or null when it cannot be told (no files, several roots, a damaged file).</summary>
+    public static string? SuggestRoot(ZoatStudioProject project, string? schemaRef, IReadOnlyList<string> sampleRefs)
+    {
+        var ignored = new List<Diagnostic>();
+        return AnalyzeDocument(project, new DocumentSpec("", new Dictionary<string, string>(), schemaRef, sampleRefs), "document", ignored)?.Root.Name;
     }
 
     private static XsltTestCase ToTestCase(ProjectTestCase file) =>

@@ -5,7 +5,6 @@
 @using ZoatStudio.Core.Schema
 @implements IDisposable
 @inject WorkspaceState State
-@inject ISchemaAnalyzer Analyzer
 
 <PageTitle>Zoat Studio</PageTitle>
 
@@ -56,18 +55,16 @@
                 <MudTextField T="string" @bind-Value="_mappingId" Label="Id" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="mapping-id" />
                 <MudTextField T="string" @bind-Value="_mappingName" Label="Name" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="mapping-name" />
             </MudStack>
-            <MudStack Row="true">
-                <MudSelect T="string" Value="_sourceSchema" ValueChanged="@(v => PickSchema(v, true))" Label="Source schema" Variant="Variant.Outlined" Margin="Margin.Dense" data-field="source-schema">
-                    @foreach (var schema in SchemaFiles(project)) { <MudSelectItem T="string" Value="@schema">@schema</MudSelectItem> }
-                </MudSelect>
-                <MudTextField T="string" @bind-Value="_sourceRoot" Label="Source root element" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="source-root" />
-            </MudStack>
-            <MudStack Row="true">
-                <MudSelect T="string" Value="_targetSchema" ValueChanged="@(v => PickSchema(v, false))" Label="Target schema" Variant="Variant.Outlined" Margin="Margin.Dense" data-field="target-schema">
-                    @foreach (var schema in SchemaFiles(project)) { <MudSelectItem T="string" Value="@schema">@schema</MudSelectItem> }
-                </MudSelect>
-                <MudTextField T="string" @bind-Value="_targetRoot" Label="Target root element" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="target-root" />
-            </MudStack>
+            <div class="two-up">
+                <div>
+                    <DocumentPicker Side="source" Title="Source" SchemaRef="@_source.SchemaRef" SampleRefs="@_source.SampleRefs" OnChanged="@(c => Pick(c, true))" />
+                    <MudTextField T="string" @bind-Value="_sourceRoot" Label="Source root element" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="source-root" />
+                </div>
+                <div>
+                    <DocumentPicker Side="target" Title="Target" SchemaRef="@_target.SchemaRef" SampleRefs="@_target.SampleRefs" OnChanged="@(c => Pick(c, false))" />
+                    <MudTextField T="string" @bind-Value="_targetRoot" Label="Target root element" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="target-root" />
+                </div>
+            </div>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddMapping" data-action="add-mapping">Add mapping</MudButton>
         </MudPaper>
     }
@@ -77,7 +74,8 @@
     private const long MaxUploadBytes = 20_000_000;
 
     private string? _openPath, _newFolder, _newName;
-    private string? _mappingId, _mappingName, _sourceSchema, _targetSchema, _sourceRoot, _targetRoot;
+    private string? _mappingId, _mappingName, _sourceRoot, _targetRoot;
+    private DocumentChoice _source = new(null, []), _target = new(null, []);
     private readonly List<string> _uploaded = [];
 
     protected override void OnInitialized() => State.Changed += OnChanged;
@@ -125,27 +123,22 @@
         }
     }
 
-    /// <summary>Choosing a schema fills in its root element; the field stays editable for schemas with several global elements.</summary>
-    private async Task PickSchema(string? relative, bool source)
+    /// <summary>Choosing files fills in the root element when it is blank; the field stays editable for files with several possible roots.</summary>
+    private async Task Pick(DocumentChoice choice, bool source)
     {
-        if (source) { _sourceSchema = relative; } else { _targetSchema = relative; }
-        if (relative is null || State.Project is null || !ZoatStudio.Projects.ProjectPaths.TryResolve(State.Project.Folder, relative, out var full) || !File.Exists(full))
+        if (source) { _source = choice; } else { _target = choice; }
+        var root = await State.SuggestRootAsync(choice.SchemaRef, choice.SampleRefs, CancellationToken.None);
+        if (root is not null)
         {
-            return;
-        }
-        var result = await Analyzer.AnalyzeAsync(
-            new SchemaInput([new SchemaSource(Path.GetFileName(full), await File.ReadAllTextAsync(full), Path.GetDirectoryName(full))], []), CancellationToken.None);
-        if (result.Model is { } model)
-        {
-            if (source) { _sourceRoot = model.Root.Name; } else { _targetRoot = model.Root.Name; }
+            if (source) { _sourceRoot = root; } else { _targetRoot = root; }
         }
     }
 
     private void AddMapping()
     {
         State.AddMapping(_mappingId ?? "", string.IsNullOrWhiteSpace(_mappingName) ? _mappingId ?? "" : _mappingName,
-            new DocumentSpec(_sourceRoot ?? "", new Dictionary<string, string>(), _sourceSchema, []),
-            new DocumentSpec(_targetRoot ?? "", new Dictionary<string, string>(), _targetSchema, []));
+            new DocumentSpec(_sourceRoot ?? "", new Dictionary<string, string>(), _source.SchemaRef, _source.SampleRefs),
+            new DocumentSpec(_targetRoot ?? "", new Dictionary<string, string>(), _target.SchemaRef, _target.SampleRefs));
     }
 
     public void Dispose() => State.Changed -= OnChanged;

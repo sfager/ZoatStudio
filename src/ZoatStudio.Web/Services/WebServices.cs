@@ -29,6 +29,7 @@ public static class WebServices
         });
         services.AddSingleton(new RecentProjects(settingsPath ?? UserSettingsFile.DefaultPath()));
         services.AddScoped<WorkspaceState>();
+        services.AddScoped<MappingWorkspace>();
         return services;
     }
 }

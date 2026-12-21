@@ -1,0 +1,80 @@
+@using ZoatStudio.Core.Mapping
+@implements IDisposable
+@inject MappingWorkspace Workspace
+
+@* Stylesheet parameters and lookup tables, which the "parameter" and "lookup" value forms pick from. *@
+@if (Workspace.Definition is { } definition)
+{
+    <details class="declarations" data-declarations>
+        <summary>Parameters and lookup tables (@definition.Parameters.Count + @definition.LookupTables.Count)</summary>
+        <h3>Parameters</h3>
+        @for (var i = 0; i < definition.Parameters.Count; i++)
+        {
+            var at = i;
+            var parameter = definition.Parameters[at];
+            <div class="decl">
+                <input type="text" aria-label="Parameter name" data-field="@($"param[{at}].name")" value="@parameter.Name" @onchange="@(e => SetParameter(definition, at, parameter with { Name = Text(e) }))" />
+                <select aria-label="Parameter type" data-field="@($"param[{at}].type")" value="@parameter.Type" @onchange="@(e => SetParameter(definition, at, parameter with { Type = Text(e) }))">
+                    @foreach (var type in Types) { <option value="@type">@type</option> }
+                </select>
+                <input type="text" aria-label="Default value" data-field="@($"param[{at}].default")" value="@parameter.Default" @onchange="@(e => SetParameter(definition, at, parameter with { Default = Optional(e) }))" />
+                <button type="button" data-action="@($"param[{at}].remove")" @onclick="@(() => Workspace.ReplaceDeclarations([.. definition.Parameters.Where((_, n) => n != at)], definition.LookupTables))">Remove</button>
+            </div>
+        }
+        <button type="button" data-action="param.add" @onclick="@(() => Workspace.ReplaceDeclarations([.. definition.Parameters, new StylesheetParameter(NextName(definition.Parameters.Select(p => p.Name), "param"), "string")], definition.LookupTables))">Add parameter</button>
+
+        <h3>Lookup tables</h3>
+        @for (var i = 0; i < definition.LookupTables.Count; i++)
+        {
+            var at = i;
+            var table = definition.LookupTables[at];
+            <div class="decl">
+                <input type="text" aria-label="Table name" data-field="@($"table[{at}].name")" value="@table.Name" @onchange="@(e => SetTable(definition, at, table with { Name = Text(e) }))" />
+                <input type="text" aria-label="Default" placeholder="default" data-field="@($"table[{at}].default")" value="@table.Default" @onchange="@(e => SetTable(definition, at, table with { Default = Optional(e) }))" />
+                <textarea aria-label="Entries, one KEY=VALUE per line" data-field="@($"table[{at}].entries")" @onchange="@(e => SetTable(definition, at, table with { Entries = ParseEntries(Text(e)) }))">@FormatEntries(table)</textarea>
+                <button type="button" data-action="@($"table[{at}].remove")" @onclick="@(() => Workspace.ReplaceDeclarations(definition.Parameters, [.. definition.LookupTables.Where((_, n) => n != at)]))">Remove</button>
+            </div>
+        }
+        <button type="button" data-action="table.add" @onclick="@(() => Workspace.ReplaceDeclarations(definition.Parameters, [.. definition.LookupTables, new LookupTable(NextName(definition.LookupTables.Select(t => t.Name), "table"), new Dictionary<string, string>())]))">Add lookup table</button>
+    </details>
+}
+
+@code {
+    protected override void OnInitialized() => Workspace.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Workspace.Changed -= OnChanged;
+
+    private static readonly string[] Types = ["string", "number", "boolean", "date"];
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+
+    private static string? Optional(ChangeEventArgs e) => string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString();
+
+    private void SetParameter(MappingDefinition definition, int at, StylesheetParameter value) =>
+        Workspace.ReplaceDeclarations([.. definition.Parameters.Select((p, n) => n == at ? value : p)], definition.LookupTables);
+
+    private void SetTable(MappingDefinition definition, int at, LookupTable value) =>
+        Workspace.ReplaceDeclarations(definition.Parameters, [.. definition.LookupTables.Select((t, n) => n == at ? value : t)]);
+
+    private static string NextName(IEnumerable<string> used, string stem)
+    {
+        var taken = used.ToHashSet(StringComparer.Ordinal);
+        var name = stem;
+        for (var n = 2; taken.Contains(name); n++)
+        {
+            name = stem + n;
+        }
+        return name;
+    }
+
+    private static string FormatEntries(LookupTable table) => string.Join("\n", table.Entries.Select(p => $"{p.Key}={p.Value}"));
+
+    /// <summary>One KEY=VALUE per line; the first '=' splits, so a value may contain '='. Lines without '=' are ignored.</summary>
+    private static Dictionary<string, string> ParseEntries(string text) =>
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.IndexOf('=') is var at and > 0 ? (Key: line[..at].Trim(), Value: line[(at + 1)..].Trim()) : default)
+            .Where(p => p.Key is { Length: > 0 })
+            .GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.Last().Value);
+}

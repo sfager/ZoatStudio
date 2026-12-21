@@ -60,6 +60,13 @@ Every diagnostic code with its meaning. Add a row when a code is introduced.
 | ZS2050 | Error | A new mapping's id is not a valid name, or the project already has a mapping with that id. |
 | ZS2051 | Warning | A long operation (generate, run tests) was cancelled. |
 | ZS2052 | Error | The project could not be saved (the folder is read-only, full or in use). |
+| ZS2053 | Error | Save refused: a mapping is not valid against the mapping JSON Schema (for example an empty path or a function with no name), so the file could not be opened again. Nothing was written; the violations follow. |
+| ZS2054 | Error | A drop was refused because the node kinds do not fit (a node with children onto a single value, or the other way round), or because a rule on the way down cannot hold other rules. |
+| ZS2055 | Error | A drop was refused because the source node can occur more than once but the target occurs at most once. |
+| ZS2056 | Error | An edit was refused because the source context it depends on cannot be resolved (it has a predicate or does not exist). Fix the context first. |
+| ZS2057 | Error | An edit named a rule, source node or target node that is not in the mapping or its schemas. |
+| ZS2058 | Error | A new mapping needs a source root element and a target root element. |
+| ZS2059 | Error | A new mapping's source or target has neither a schema nor a sample, so there is nothing to analyse (it would show ZS1010 on the Mapping tab). |
 | ZS3002 | Error | No emitter exists for the requested XSLT version. The XSLT 2.0 emitter arrives with the XmlZoat adapter in M6. |
 | ZS3003 | Error | The top-level rule is rejected or only suggested (without `--include-suggested`), so nothing would be generated. |
 | ZS3005 | Warning | A suggested rule was included because `--include-suggested` was set. One per rule. |

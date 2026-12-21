@@ -90,8 +90,8 @@ public class WorkspaceStateTests
         // Arrange
         await using var host = new WebTestHost();
         var created = await host.State.CreateAsync(host.NewFolder("new"), "Demo", CancellationToken.None);
-        var source = new DocumentSpec("A", new Dictionary<string, string>(), null, []);
-        var target = new DocumentSpec("B", new Dictionary<string, string>(), null, []);
+        var source = new DocumentSpec("A", new Dictionary<string, string>(), null, ["samples/source/x.xml"]);
+        var target = new DocumentSpec("B", new Dictionary<string, string>(), null, ["samples/source/x.xml"]);
 
         // Act
         var added = host.State.AddMapping("a-to-b", "A to B", source, target);
@@ -112,7 +112,7 @@ public class WorkspaceStateTests
         // Arrange
         await using var host = new WebTestHost();
         await host.State.CreateAsync(host.NewFolder("new"), "Demo", CancellationToken.None);
-        var spec = new DocumentSpec("A", new Dictionary<string, string>(), null, []);
+        var spec = new DocumentSpec("A", new Dictionary<string, string>(), null, ["samples/source/x.xml"]);
 
         // Act
         var added = host.State.AddMapping("not valid", "x", spec, spec);

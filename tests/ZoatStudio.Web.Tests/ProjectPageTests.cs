@@ -9,10 +9,17 @@ namespace ZoatStudio.Web.Tests;
 [TestFixture]
 public class ProjectPageTests
 {
-    private static void Type(IRenderedComponent<ZoatStudio.Web.Components.Layout.MainLayout> layout, string label, string value) =>
+    private static void Type(IRenderedComponent<ZoatStudio.Web.Components.Layout.MainLayout> layout, string label, string value)
+    {
         layout.FindComponents<MudTextField<string>>().First(f => f.Instance.Label == label).Find("input").Input(value);
+        WebTestHost.Settle(layout);
+    }
 
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
+
+    /// <summary>What the labelled text field currently shows.</summary>
+    private static string? FieldValue(IRenderedComponent<ZoatStudio.Web.Components.Layout.MainLayout> layout, string label) =>
+        layout.FindComponents<MudTextField<string>>().First(f => f.Instance.Label == label).Find("input").GetAttribute("value");
 
     /// <summary>The page has three file inputs, in the order schema, source sample, target sample.</summary>
     private static void Upload(IRenderedComponent<ZoatStudio.Web.Components.Layout.MainLayout> layout, int input, InputFileContent file) =>
@@ -156,8 +163,12 @@ public class ProjectPageTests
 
         // Act
         Type(layout, "Id", "customer-to-person");
-        await layout.InvokeAsync(() => layout.FindComponents<MudSelect<string>>().First(s => s.Instance.Label == "Source schema").Instance.ValueChanged.InvokeAsync("schemas/customer.xsd"));
-        await layout.InvokeAsync(() => layout.FindComponents<MudSelect<string>>().First(s => s.Instance.Label == "Target schema").Instance.ValueChanged.InvokeAsync("schemas/person.xsd"));
+        layout.Find("[data-field='source.schema']").Change("schemas/customer.xsd");
+        WebTestHost.Settle(layout);
+        layout.Find("[data-field='target.schema']").Change("schemas/person.xsd");
+        WebTestHost.Settle(layout);
+        layout.WaitForState(() => FieldValue(layout, "Source root element") == "Customer" && FieldValue(layout, "Target root element") == "Person", TimeSpan.FromSeconds(10));
+        WebTestHost.Settle(layout);
         layout.Find("button[data-action='add-mapping']").Click();
         await host.State.SaveAsync(CancellationToken.None);
 
@@ -179,6 +190,7 @@ public class ProjectPageTests
         var layout = host.RenderInLayout<Home>();
 
         // Act
+        WebTestHost.Settle(layout);
         layout.Find("button[data-action='add-mapping']").Click();
 
         // Assert
@@ -187,13 +199,93 @@ public class ProjectPageTests
     }
 
     [Test]
-    public async Task TestSave_WhenAMappingWasAdded_ShowsTheUnsavedMarkUntilSaved()
+    public async Task TestNewMapping_WhenOnlyASampleIsPickedAndNoXsd_FillsTheRootFromTheSampleAndTheMappingPageLoadsIt()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        await host.State.CreateAsync(host.NewFolder("p"), "P", CancellationToken.None);
+        await host.State.AddFileAsync(Core.Projects.ProjectFileKind.SourceSample, "c.xml", "<Customer><Name>Ann</Name></Customer>", false, CancellationToken.None);
+        await host.State.AddFileAsync(Core.Projects.ProjectFileKind.TargetSample, "p.xml", "<Person><FullName>Ann</FullName></Person>", false, CancellationToken.None);
+        var layout = host.RenderInLayout<Home>();
+        Type(layout, "Id", "m1");
+
+        // Act
+        layout.Find("[data-field='source.sample:samples/source/c.xml']").Change(true);
+        WebTestHost.Settle(layout);
+        layout.WaitForState(() => FieldValue(layout, "Source root element") == "Customer", TimeSpan.FromSeconds(10));
+        layout.Find("[data-field='target.sample:samples/target/p.xml']").Change(true);
+        WebTestHost.Settle(layout);
+        layout.WaitForState(() => FieldValue(layout, "Target root element") == "Person", TimeSpan.FromSeconds(10));
+        WebTestHost.Settle(layout);
+        layout.Find("button[data-action='add-mapping']").Click();
+
+        // Assert
+        var mapping = host.State.CurrentMapping!.Definition;
+        Assert.That((mapping.Source.Root, mapping.Target.Root), Is.EqualTo(("Customer", "Person")));
+        Assert.That(mapping.Source.SampleRefs, Is.EqualTo(new[] { "samples/source/c.xml" }));
+        await host.State.SaveAsync(CancellationToken.None);
+        await using var second = new WebTestHost();   // a fresh circuit that opens the saved project, as a reload would
+        await second.State.OpenAsync(host.NewFolder("p"), CancellationToken.None);
+        var page = second.RenderInLayout<ZoatStudio.Web.Components.Workspaces.MappingWorkspacePage>();
+        page.WaitForState(() => page.FindAll("[data-source]").Count > 0, TimeSpan.FromSeconds(10));
+        Assert.That(page.FindAll("[data-source]").Select(e => e.GetAttribute("data-source")), Does.Contain("/Customer/Name"));
+        Assert.That(page.Find("section.diagnostics").TextContent, Does.Not.Contain("ZS1010"));
+    }
+
+    [Test]
+    public async Task TestNewMapping_WhenNeitherASchemaNorASampleIsPicked_ShowsZS2059AndAddsNothing()
     {
         // Arrange
         await using var host = new WebTestHost();
         await host.State.CreateAsync(host.NewFolder("p"), "P", CancellationToken.None);
         var layout = host.RenderInLayout<Home>();
         Type(layout, "Id", "m1");
+        Type(layout, "Source root element", "A");
+        Type(layout, "Target root element", "B");
+
+        // Act
+        WebTestHost.Settle(layout);
+        layout.Find("button[data-action='add-mapping']").Click();
+
+        // Assert
+        Assert.That(host.State.Project!.Mappings, Is.Empty);
+        Assert.That(layout.Find("section.diagnostics").TextContent, Does.Contain("ZS2059"));
+    }
+
+    [Test]
+    public async Task TestNewMapping_WhenTheRootsAreMissing_ShowsZS2058AndAddsNothing()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        await host.State.CreateAsync(host.NewFolder("p"), "P", CancellationToken.None);
+        var layout = host.RenderInLayout<Home>();
+        Type(layout, "Id", "m1");
+
+        // Act
+        WebTestHost.Settle(layout);
+        layout.Find("button[data-action='add-mapping']").Click();
+
+        // Assert
+        Assert.That(host.State.Project!.Mappings, Is.Empty);
+        Assert.That(layout.Find("section.diagnostics").TextContent, Does.Contain("ZS2058"));
+    }
+
+    [Test]
+    public async Task TestSave_WhenAMappingWasAdded_ShowsTheUnsavedMarkUntilSaved()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        await host.State.CreateAsync(host.NewFolder("p"), "P", CancellationToken.None);
+        await host.State.AddFileAsync(Core.Projects.ProjectFileKind.SourceSample, "a.xml", "<A/>", false, CancellationToken.None);
+        var layout = host.RenderInLayout<Home>();
+        Type(layout, "Id", "m1");
+        layout.Find("[data-field='source.sample:samples/source/a.xml']").Change(true);
+        WebTestHost.Settle(layout);
+        layout.WaitForState(() => FieldValue(layout, "Source root element") == "A", TimeSpan.FromSeconds(10));
+        layout.Find("[data-field='target.sample:samples/source/a.xml']").Change(true);
+        WebTestHost.Settle(layout);
+        layout.WaitForState(() => FieldValue(layout, "Target root element") == "A", TimeSpan.FromSeconds(10));
+        WebTestHost.Settle(layout);
         layout.Find("button[data-action='add-mapping']").Click();
         var before = layout.Find("button[data-command='save']").TextContent;
 

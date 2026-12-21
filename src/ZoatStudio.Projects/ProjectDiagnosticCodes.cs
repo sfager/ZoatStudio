@@ -16,4 +16,7 @@ public static class ProjectDiagnosticCodes
     public const string InvalidMappingId = "ZS2050";
     public const string OperationCancelled = "ZS2051";
     public const string SaveFailed = "ZS2052";
+    public const string SaveRefused = "ZS2053";
+    public const string InvalidMappingRoot = "ZS2058";
+    public const string NoMappingDocuments = "ZS2059";
 }

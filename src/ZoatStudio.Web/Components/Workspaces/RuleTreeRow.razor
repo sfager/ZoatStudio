@@ -1,0 +1,90 @@
+@using ZoatStudio.Core.Mapping
+@using ZoatStudio.Core.Schema
+@using ZoatStudio.Mapping
+@inject MappingWorkspace Workspace
+
+<li>
+    <div class="node target-node @(IsSelected ? "selected" : "") @(Node.IsMapped ? "mapped" : "unmapped") @(Node.Schema is null ? "orphan" : "")"
+         data-target="@Key" data-mapped="@(Node.IsMapped ? "true" : "false")"
+         @ondragover="@(() => { })" @ondragover:preventDefault="true" @ondragenter:preventDefault="true"
+         @ondrop="OnDrop" @ondrop:preventDefault="true"
+         @onclick="Select">
+        @if (Node.Children.Count > 0)
+        {
+            <button type="button" class="twisty" @onclick="Toggle" @onclick:stopPropagation="true" aria-label="Expand or collapse" data-toggle>@(_open ? "▾" : "▸")</button>
+        }
+        else
+        {
+            <span class="twisty"></span>
+        }
+        @if (Node.Schema is { } schema)
+        {
+            <span>@(schema.Kind == SchemaNodeKind.Attribute ? "@" : "")@schema.Name</span>
+            @if (schema.DataType.Length > 0) { <span class="type">@schema.DataType</span> }
+            <span class="card">[@schema.MinOccurs..@(schema.MaxOccurs?.ToString() ?? "*")]</span>
+            @if (schema.MaxOccurs is null or > 1) { <span class="tag">repeating</span> }
+        }
+        else
+        {
+            <span class="orphan-name">@Node.Rules[0].Target</span>
+            <span class="tag">not in the target schema</span>
+        }
+        @foreach (var rule in Node.Rules)
+        {
+            <button type="button" class="rule-chip @(Workspace.State.SelectedRuleId == rule.Id ? "selected" : "") @rule.Status" data-rule="@rule.Id"
+                    @onclick="@(() => Workspace.State.SelectRule(rule.Id))" @onclick:stopPropagation="true">
+                <span class="badge">@rule.Status</span>
+                <span>@rule.Node</span>
+                @if (ValueExprs.Summary(rule.Value) is { Length: > 0 } summary) { <span class="value">= @summary</span> }
+                @if (rule.Context is { Length: > 0 }) { <span class="value">in @rule.Context</span> }
+                @if (rule.ForEach is { Length: > 0 }) { <span class="value">for each @rule.ForEach</span> }
+                @if (rule.Confidence is { } confidence) { <span class="confidence">@confidence.ToString("0.00")</span> }
+            </button>
+        }
+        @if (!Node.IsMapped && Node.Schema is { } unmapped && (unmapped.MaxOccurs is not null and <= 1 || unmapped.Kind == SchemaNodeKind.Attribute))
+        {
+            <button type="button" class="add-rule" @onclick="@(() => Workspace.AddRuleFor(unmapped))" @onclick:stopPropagation="true" data-add-rule>+ rule</button>
+        }
+    </div>
+    @if (_open && Node.Children.Count > 0)
+    {
+        <ul>
+            @foreach (var child in Node.Children)
+            {
+                <RuleTreeRow Node="child" Open="@Open" />
+            }
+        </ul>
+    }
+</li>
+
+@code {
+    private bool _open;
+
+    [Parameter, EditorRequired] public RuleTreeNode Node { get; set; } = default!;
+    [Parameter] public bool Open { get; set; }
+
+    private string Key => Node.Schema is { } s ? s.Path + (s.Kind == SchemaNodeKind.Attribute ? "@" : "") : Node.Key;
+
+    private bool IsSelected =>
+        Node.Schema is { } s
+            ? Workspace.SelectedTarget?.Path == s.Path && Workspace.SelectedTarget.Kind == s.Kind
+            : Node.Rules.Any(r => r.Id == Workspace.State.SelectedRuleId);
+
+    protected override void OnInitialized() => _open = Open;
+
+    private void Toggle() => _open = !_open;
+
+    private void Select()
+    {
+        Workspace.SelectTarget(Node.Schema);
+        Workspace.State.SelectRule(Node.Rules.Count > 0 ? Node.Rules[0].Id : null);
+    }
+
+    private void OnDrop()
+    {
+        if (Node.Schema is { } schema)
+        {
+            Workspace.DropOn(schema);
+        }
+    }
+}

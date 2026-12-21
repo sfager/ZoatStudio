@@ -51,6 +51,24 @@ public sealed class WebTestHost : IAsyncDisposable
             builder.CloseComponent();
         }));
 
+    /// <summary>
+    /// Waits until the rendered markup has stopped changing. Components refresh themselves through queued renders after an
+    /// action (and a root suggestion or a model load finishes a little later), so a test that finds an element right after
+    /// acting can hold one that is about to be replaced.
+    /// </summary>
+    public static void Settle(IRenderedComponent<MainLayout> layout)
+    {
+        var last = layout.Markup;
+        var stable = 0;
+        for (var attempt = 0; attempt < 200 && stable < 4; attempt++)
+        {
+            Thread.Sleep(10);
+            var now = layout.Markup;
+            stable = now == last ? stable + 1 : 0;
+            last = now;
+        }
+    }
+
     /// <summary>Puts diagnostics into the state the way a failed operation would, and renders the component again.</summary>
     public async Task SetDiagnosticsAsync(IRenderedComponent<ZoatStudio.Web.Components.Shell.DiagnosticsPanel> panel, params ZoatStudio.Core.Diagnostics.Diagnostic[] diagnostics)
     {
