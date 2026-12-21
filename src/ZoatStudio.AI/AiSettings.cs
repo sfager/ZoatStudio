@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using ZoatStudio.Core.Settings;
 
 namespace ZoatStudio.AI;
 
@@ -29,7 +31,7 @@ public sealed record AiAppSettings(
     IReadOnlyDictionary<string, AiProviderProfile> Profiles,
     double ConfidenceThreshold = 0.7)
 {
-    public const string SettingsFileVariable = "ZOATSTUDIO_SETTINGS";
+    public const string SettingsFileVariable = UserSettingsFile.PathVariable;
 
     /// <summary>Ollama on this machine is the default, as settled for v1. The model name is a placeholder the user can change.</summary>
     public static AiAppSettings Defaults { get; } = new(
@@ -51,10 +53,7 @@ public sealed record AiAppSettings(
     };
 
     /// <summary>Where settings.json lives: the environment override, else the user's application data folder.</summary>
-    public static string DefaultPath() =>
-        Environment.GetEnvironmentVariable(SettingsFileVariable) is { Length: > 0 } overridden
-            ? overridden
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ZoatStudio", "settings.json");
+    public static string DefaultPath() => UserSettingsFile.DefaultPath();
 
     /// <summary>
     /// Reads settings.json, merging its profiles over the defaults. A missing file gives the defaults. Returns an error message
@@ -68,7 +67,9 @@ public sealed record AiAppSettings(
         }
         try
         {
-            var file = JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(path), Json);
+            // Only the "ai" section belongs to this class. Other sections (recentProjects, ...) are not ours to judge.
+            var section = UserSettingsFile.Read(path)["ai"];
+            var file = new SettingsFile(section?.Deserialize<AiSection>(Json));
             var profiles = new Dictionary<string, AiProviderProfile>(Defaults.Profiles, StringComparer.OrdinalIgnoreCase);
             foreach (var (name, profile) in file?.Ai?.Profiles ?? [])
             {

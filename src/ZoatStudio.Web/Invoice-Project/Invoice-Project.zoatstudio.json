@@ -1,0 +1,13 @@
+{
+  "formatVersion": "1.0",
+  "name": "Invoice-Project",
+  "mappings": [],
+  "engines": {
+    "1.0": "xslcompiledtransform",
+    "2.0": "xmlzoat"
+  },
+  "ai": {
+    "profile": "default",
+    "shareSampleValues": true
+  }
+}

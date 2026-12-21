@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Invoice>
+    <InvoiceNumber>INV-PO-2026-00125</InvoiceNumber>
+    <InvoiceDate>2026-12-01</InvoiceDate>
+    <DueDate>2026-12-31</DueDate>
+    <PurchaseOrderNumber>PO-2026-00125</PurchaseOrderNumber>
+
+    <Status>Unpaid</Status>
+
+    <Seller>
+        <CompanyName>Industrial Supply Company</CompanyName>
+        <Street>500 Industrial Parkway</Street>
+        <City>Greenville</City>
+        <State>SC</State>
+        <PostalCode>29601</PostalCode>
+        <Country>USA</Country>
+        <Email>billing@industrial.example</Email>
+        <Phone>864-555-0100</Phone>
+    </Seller>
+
+    <Customer>
+        <CustomerID>CUST-1001</CustomerID>
+        <CompanyName>Acme Manufacturing Inc.</CompanyName>
+        <ContactName>John Smith</ContactName>
+        <Email>john.smith@acme.example</Email>
+        <Phone>864-555-0123</Phone>
+    </Customer>
+
+    <BillingAddress>
+        <Street>100 Industrial Drive</Street>
+        <City>Greenville</City>
+        <State>SC</State>
+        <PostalCode>29601</PostalCode>
+        <Country>USA</Country>
+    </BillingAddress>
+
+    <ShippingAddress>
+        <Street>250 Warehouse Road</Street>
+        <City>Spartanburg</City>
+        <State>SC</State>
+        <PostalCode>29303</PostalCode>
+        <Country>USA</Country>
+    </ShippingAddress>
+
+    <PaymentTerms>Net 30</PaymentTerms>
+    <Currency>USD</Currency>
+
+    <Items>
+        <Item>
+            <ProductID>PROD-100</ProductID>
+            <Description>Industrial Control Panel</Description>
+            <Quantity>2</Quantity>
+            <UnitPrice>1250.00</UnitPrice>
+        </Item>
+
+        <Item>
+            <ProductID>PROD-200</ProductID>
+            <Description>Electrical Wiring Kit</Description>
+            <Quantity>5</Quantity>
+            <UnitPrice>85.50</UnitPrice>
+        </Item>
+
+        <Item>
+            <ProductID>PROD-300</ProductID>
+            <Description>Safety Disconnect Switch</Description>
+            <Quantity>3</Quantity>
+            <UnitPrice>145.75</UnitPrice>
+        </Item>
+    </Items>
+
+    <Totals>
+        <Subtotal>3364.75</Subtotal>
+        <ShippingCost>75.00</ShippingCost>
+        <TaxRate>7.00</TaxRate>
+        <TaxAmount>235.53</TaxAmount>
+        <GrandTotal>3675.28</GrandTotal>
+    </Totals>
+</Invoice>

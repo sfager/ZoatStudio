@@ -42,7 +42,7 @@
             }
             catch (IOException ex)
             {
-                failures.Add(new Diagnostic(Severity.Error, ZoatStudio.Schema.DiagnosticCodes.NotReadable, $"'{file.Name}' could not be read: {ex.Message}"));
+                failures.Add(new Diagnostic(ZoatStudio.Core.Diagnostics.Severity.Error, ZoatStudio.Schema.DiagnosticCodes.NotReadable, $"'{file.Name}' could not be read: {ex.Message}"));
             }
         }
 

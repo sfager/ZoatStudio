@@ -1,5 +1,6 @@
 using System.CommandLine;
 using ZoatStudio.Core.Diagnostics;
+using ZoatStudio.Pipeline;
 
 namespace ZoatStudio.Cli.Commands;
 
@@ -19,7 +20,7 @@ internal static class GenerateCommand
 
     internal static async Task<int> RunAsync(string path, bool includeSuggested, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
-        var (store, project, exit) = await ProjectPipeline.OpenAsync(path, error, cancellationToken);
+        var (store, project, exit) = await CliProject.OpenAsync(path, error, cancellationToken);
         if (project is null)
         {
             return exit;
@@ -28,19 +29,18 @@ internal static class GenerateCommand
         var failed = false;
         foreach (var mapping in project.Mappings)
         {
-            var run = ProjectPipeline.Generate(project, mapping, includeSuggested);
-            foreach (var diagnostic in run.Diagnostics)
+            var generation = await ProjectPipeline.GenerateAndWriteAsync(store, project, mapping, includeSuggested, cancellationToken);
+            foreach (var diagnostic in generation.Run.Diagnostics)
             {
                 error.WriteLine(DiagnosticFormat.Format(diagnostic));
             }
-            if (run.Generation?.Xslt is not { } xslt)
+            if (generation.WrittenPath is not { } written)
             {
                 failed = true;
                 continue;
             }
-            var written = await store.WriteGeneratedAsync(project, mapping.Definition.Id, xslt, cancellationToken);
             output.WriteLine($"{mapping.Definition.Id}: wrote {ZoatStudio.Projects.ProjectPaths.ToRelative(project.Folder, written)}");
-            failed |= run.Diagnostics.Any(d => d.Severity == Severity.Error);
+            failed |= generation.Run.Diagnostics.Any(d => d.Severity == Severity.Error);
         }
         return failed ? 1 : 0;
     }

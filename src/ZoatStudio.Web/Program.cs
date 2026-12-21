@@ -1,13 +1,14 @@
-using ZoatStudio.Core.Abstractions;
-using ZoatStudio.Schema;
+using MudBlazor.Services;
 using ZoatStudio.Web.Components;
+using ZoatStudio.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-builder.Services.AddSingleton<ISchemaAnalyzer, SchemaAnalyzer>();
+builder.Services.AddMudServices();
+builder.Services.AddZoatStudio();
 
 var app = builder.Build();
 

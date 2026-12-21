@@ -1,0 +1,238 @@
+using ZoatStudio.Core.Diagnostics;
+using ZoatStudio.Core.Mapping;
+using ZoatStudio.Core.Projects;
+using ZoatStudio.Engines;
+using ZoatStudio.Pipeline;
+using ZoatStudio.Projects;
+
+namespace ZoatStudio.Web.Services;
+
+/// <summary>
+/// What the open browser tab is working on: the project, whether it has unsaved changes, the diagnostics from the last open,
+/// generate or test run, and what the user has selected. One per circuit. Components subscribe to <see cref="Changed"/>.
+/// The class holds no mapping logic; it calls the services and keeps their results.
+/// </summary>
+public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : IDisposable
+{
+    private CancellationTokenSource? _operation;
+
+    public ZoatStudioProject? Project { get; private set; }
+    public bool IsDirty { get; private set; }
+    public IReadOnlyList<Diagnostic> Diagnostics { get; private set; } = [];
+    public IReadOnlyList<string> TestOutput { get; private set; } = [];
+
+    /// <summary>The mapping and rule a diagnostic pointed to, for the mapping workspace to show.</summary>
+    public string? SelectedMappingId { get; private set; }
+    public string? SelectedRuleId { get; private set; }
+
+    /// <summary>A project file the user picked, relative to the project folder.</summary>
+    public string? SelectedFile { get; private set; }
+
+    /// <summary>Name of the running long operation, or null. While set, <see cref="Cancel"/> stops it.</summary>
+    public string? Busy { get; private set; }
+
+    public IReadOnlyList<string> RecentFolders => recent.Get();
+
+    public event Action? Changed;
+
+    // --- project -----------------------------------------------------------------------------------------------
+
+    public async Task<bool> OpenAsync(string path, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            Diagnostics = [new Diagnostic(Severity.Error, ProjectDiagnosticCodes.ManifestMissing, "Type the path of a project folder or its *.zoatstudio.json file.")];
+            Raise();
+            return false;
+        }
+        var opened = await store.OpenAsync(path.Trim(), cancellationToken).ConfigureAwait(false);
+        return Adopt(opened);
+    }
+
+    public async Task<bool> CreateAsync(string folder, string name, CancellationToken cancellationToken) =>
+        Adopt(await store.CreateAsync(folder.Trim(), name, cancellationToken).ConfigureAwait(false));
+
+    private bool Adopt(ProjectResult result)
+    {
+        Diagnostics = result.Diagnostics;
+        if (result.Project is { } project && result.Succeeded)
+        {
+            Project = project;
+            IsDirty = false;
+            SelectedMappingId = SelectedRuleId = SelectedFile = null;
+            TestOutput = [];
+            recent.Add(project.Folder);
+        }
+        Raise();
+        return result.Succeeded;
+    }
+
+    public async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        if (Project is null)
+        {
+            return;
+        }
+        try
+        {
+            await store.SaveAsync(Project, cancellationToken).ConfigureAwait(false);
+            Diagnostics = [];
+            IsDirty = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Diagnostics = [new Diagnostic(Severity.Error, ProjectDiagnosticCodes.SaveFailed, $"The project could not be saved: {ex.Message}")];
+        }
+        Raise();
+    }
+
+    public async Task<string?> AddFileAsync(ProjectFileKind kind, string fileName, string content, bool overwrite, CancellationToken cancellationToken)
+    {
+        if (Project is null)
+        {
+            return null;
+        }
+        var (relative, problem) = await store.AddFileAsync(Project, kind, fileName, content, overwrite, cancellationToken).ConfigureAwait(false);
+        Diagnostics = problem is null ? Diagnostics : [problem];
+        Raise();
+        return relative;
+    }
+
+    /// <summary>Adds a mapping with its root container and selects it. The change is in memory until <see cref="SaveAsync"/>.</summary>
+    public bool AddMapping(string id, string name, DocumentSpec source, DocumentSpec target)
+    {
+        if (Project is null)
+        {
+            return false;
+        }
+        var (project, problem) = ProjectEditor.AddMapping(Project, ProjectEditor.NewMapping(id, name, source, target));
+        if (project is null)
+        {
+            Diagnostics = [problem!];
+            Raise();
+            return false;
+        }
+        Project = project;
+        IsDirty = true;
+        SelectedMappingId = id;
+        SelectedRuleId = null;
+        Diagnostics = [];
+        Raise();
+        return true;
+    }
+
+    // --- long operations ---------------------------------------------------------------------------------------
+
+    public Task GenerateAsync(CancellationToken cancellationToken) => RunAsync("Generating", async token =>
+    {
+        var all = new List<Diagnostic>();
+        foreach (var mapping in Project!.Mappings)
+        {
+            var generation = await Task.Run(() => ProjectPipeline.GenerateAndWriteAsync(store, Project, mapping, includeSuggested: false, token), token).ConfigureAwait(false);
+            all.AddRange(generation.Run.Diagnostics);
+            TestOutput = [.. TestOutput, generation.WrittenPath is { } path ? $"{mapping.Definition.Id}: wrote {ProjectPaths.ToRelative(Project.Folder, path)}" : $"{mapping.Definition.Id}: nothing generated"];
+        }
+        return all;
+    }, cancellationToken, clearOutput: true);
+
+    public Task RunTestsAsync(CancellationToken cancellationToken) => RunAsync("Running tests", async token =>
+    {
+        var all = new List<Diagnostic>();
+        var registry = EngineRegistry.CreateDefault();
+        var lines = new List<string>();
+        foreach (var mapping in Project!.Mappings)
+        {
+            var run = await Task.Run(() => ProjectPipeline.TestMappingAsync(Project, mapping, includeSuggested: false, TimeSpan.FromSeconds(30), registry, token), token).ConfigureAwait(false);
+            all.AddRange(run.Run.Diagnostics);
+            if (run.EngineProblem is { } problem)
+            {
+                all.Add(problem);
+            }
+            if (run.NoTestCases)
+            {
+                lines.Add($"{run.MappingId}: no test cases found under tests/{run.MappingId}/");
+            }
+            if (run.Result is { } result)
+            {
+                all.AddRange(result.CompileDiagnostics);
+                foreach (var testCase in result.Cases)
+                {
+                    lines.Add($"{(testCase.Passed ? "PASS" : "FAIL")} {run.MappingId}/{testCase.Name}");
+                    all.AddRange(testCase.Diagnostics);
+                }
+            }
+        }
+        TestOutput = lines;
+        return all;
+    }, cancellationToken, clearOutput: false);
+
+    private async Task RunAsync(string name, Func<CancellationToken, Task<List<Diagnostic>>> work, CancellationToken cancellationToken, bool clearOutput)
+    {
+        if (Project is null || Busy is not null)
+        {
+            return;
+        }
+        _operation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Busy = name;
+        if (clearOutput)
+        {
+            TestOutput = [];
+        }
+        Raise();
+        try
+        {
+            Diagnostics = await work(_operation.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            Diagnostics = [new Diagnostic(Severity.Warning, ProjectDiagnosticCodes.OperationCancelled, $"{name} was cancelled.")];
+        }
+        finally
+        {
+            _operation.Dispose();
+            _operation = null;
+            Busy = null;
+            Raise();
+        }
+    }
+
+    public void Cancel() => _operation?.Cancel();
+
+    /// <summary>Replaces the diagnostics shown in the panel, for example with the result of a background validation.</summary>
+    public void Report(IReadOnlyList<Diagnostic> diagnostics)
+    {
+        Diagnostics = diagnostics;
+        Raise();
+    }
+
+    // --- selection ---------------------------------------------------------------------------------------------
+
+    /// <summary>A click on a diagnostic: a rule is selected for the mapping workspace, otherwise its file is.</summary>
+    public void Select(Diagnostic diagnostic)
+    {
+        var location = diagnostic.Location;
+        SelectedRuleId = location?.RuleId;
+        SelectedFile = location?.File;
+        SelectedMappingId = location?.RuleId is null ? SelectedMappingId : MappingIdOf(location.File) ?? SelectedMappingId;
+        Raise();
+    }
+
+    public void SelectFile(string relativePath)
+    {
+        SelectedFile = relativePath;
+        SelectedRuleId = null;
+        SelectedMappingId = MappingIdOf(relativePath) ?? SelectedMappingId;
+        Raise();
+    }
+
+    private string? MappingIdOf(string? file) =>
+        file is null ? null : Project?.Mappings.FirstOrDefault(m => string.Equals(m.RelativePath, file, StringComparison.Ordinal))?.Definition.Id;
+
+    private void Raise() => Changed?.Invoke();
+
+    public void Dispose()
+    {
+        _operation?.Cancel();
+        Changed = null;
+    }
+}

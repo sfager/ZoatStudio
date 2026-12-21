@@ -132,6 +132,7 @@ ZoatStudio/
 │   │   ├── MappingAnalyzer.cs
 │   │   └── TargetSchemaDrafter.cs
 │   ├── ZoatStudio.Projects/          # project folder load/save, settings
+│   ├── ZoatStudio.Pipeline/          # generate, compile and test a project's mappings (shared by CLI and Web; ADR 0010)
 │   ├── ZoatStudio.Cli/               # zoatstudio analyze | generate | test
 │   └── ZoatStudio.Web/               # Blazor app
 │       ├── Components/

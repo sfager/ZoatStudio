@@ -16,3 +16,18 @@ ul.tree { padding-left: 0; }
 .node .card { color: #829ab1; margin-left: .5rem; }
 .node .tag { color: #627d98; margin-left: .5rem; font-style: italic; }
 .node .samples { color: #2f6f4f; margin-left: .5rem; }
+
+/* Shell (M4a) */
+.workbench { display: flex; flex-direction: column; height: calc(100vh - 48px); }
+.workspace-tabs { display: flex; gap: 0; border-bottom: 1px solid #bcccdc; background: #f0f4f8; }
+.workspace-tabs a { padding: .4rem 1rem; color: #334e68; text-decoration: none; border-right: 1px solid #d9e2ec; }
+.workspace-tabs a.active { background: #fff; font-weight: 600; border-bottom: 2px solid #243b53; }
+.workspace { flex: 1; overflow: auto; padding: 1rem 1.5rem; }
+.diagnostics { height: 220px; overflow: auto; border-top: 2px solid #bcccdc; background: #fff; font-size: .85rem; }
+.diagnostics-head { display: flex; justify-content: space-between; align-items: center; padding: .25rem .75rem; background: #f0f4f8; position: sticky; top: 0; }
+.test-output { padding: .25rem .75rem; font-family: ui-monospace, monospace; }
+.diagnostic-row { cursor: pointer; }
+.diagnostic-row.Error td:first-child { color: #b30000; font-weight: 600; }
+.diagnostic-row.Warning td:first-child { color: #8a5a00; font-weight: 600; }
+.explorer .selected { background: #e6f0fa; }
+.explorer-drawer { top: 48px !important; height: calc(100vh - 48px) !important; }
