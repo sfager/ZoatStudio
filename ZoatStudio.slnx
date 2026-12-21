@@ -17,6 +17,7 @@
     <Project Path="src/ZoatStudio.Engines.XmlZoat/ZoatStudio.Engines.XmlZoat.csproj" />
     <Project Path="src/ZoatStudio.AI/ZoatStudio.AI.csproj" />
     <Project Path="src/ZoatStudio.AI.Providers/ZoatStudio.AI.Providers.csproj" />
+    <Project Path="src/ZoatStudio.Pipeline/ZoatStudio.Pipeline.csproj" />
     <Project Path="src/ZoatStudio.Projects/ZoatStudio.Projects.csproj" />
     <Project Path="src/ZoatStudio.Cli/ZoatStudio.Cli.csproj" />
     <Project Path="src/ZoatStudio.Web/ZoatStudio.Web.csproj" />

@@ -1,6 +1,152 @@
 @page "/"
+@using ZoatStudio.Core.Abstractions
+@using ZoatStudio.Core.Mapping
+@using ZoatStudio.Core.Projects
+@using ZoatStudio.Core.Schema
+@implements IDisposable
+@inject WorkspaceState State
+@inject ISchemaAnalyzer Analyzer
 
 <PageTitle>Zoat Studio</PageTitle>
 
-<h1>Zoat Studio</h1>
-<p>XML transformation IDE. Start with <a href="/documents">Documents</a> to load a source and a target and see their structure.</p>
+<MudStack Spacing="3">
+    <MudPaper Class="pa-3" Outlined="true">
+        <MudText Typo="Typo.h6">Open a project</MudText>
+        <MudText Typo="Typo.body2">Type the folder of a project, or its <code>*.zoatstudio.json</code> file. The server reads the path, so keep it bound to localhost.</MudText>
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudTextField T="string" @bind-Value="_openPath" Label="Project folder" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="open-path" Class="flex-grow-1" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Open" Disabled="@(State.Busy is not null)" data-action="open">Open</MudButton>
+        </MudStack>
+        @foreach (var folder in State.RecentFolders)
+        {
+            var path = folder;
+            <MudChip T="string" Size="Size.Small" OnClick="@(() => OpenRecent(path))" data-recent="@path">@path</MudChip>
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-3" Outlined="true">
+        <MudText Typo="Typo.h6">New project</MudText>
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudTextField T="string" @bind-Value="_newFolder" Label="Folder" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="new-folder" Class="flex-grow-1" />
+            <MudTextField T="string" @bind-Value="_newName" Label="Name" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="new-name" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Create" data-action="create">Create</MudButton>
+        </MudStack>
+    </MudPaper>
+
+    @if (State.Project is { } project)
+    {
+        <MudPaper Class="pa-3" Outlined="true">
+            <MudText Typo="Typo.h6">Add files to @project.Manifest.Name</MudText>
+            <MudText Typo="Typo.body2">Schemas go to <code>schemas/</code>, samples to <code>samples/source/</code> or <code>samples/target/</code>.</MudText>
+            <MudStack Row="true">
+                <div><label>Schemas <InputFile OnChange="@(e => Upload(e, ProjectFileKind.Schema))" multiple accept=".xsd" data-upload="schema" /></label></div>
+                <div><label>Source samples <InputFile OnChange="@(e => Upload(e, ProjectFileKind.SourceSample))" multiple accept=".xml" data-upload="source" /></label></div>
+                <div><label>Target samples <InputFile OnChange="@(e => Upload(e, ProjectFileKind.TargetSample))" multiple accept=".xml" data-upload="target" /></label></div>
+            </MudStack>
+            @if (_uploaded.Count > 0)
+            {
+                <MudText Typo="Typo.body2" data-uploaded>Added: @string.Join(", ", _uploaded)</MudText>
+            }
+        </MudPaper>
+
+        <MudPaper Class="pa-3" Outlined="true">
+            <MudText Typo="Typo.h6">New mapping</MudText>
+            <MudText Typo="Typo.body2">A new mapping starts with its root rule, so it is valid before you add anything.</MudText>
+            <MudStack Row="true">
+                <MudTextField T="string" @bind-Value="_mappingId" Label="Id" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="mapping-id" />
+                <MudTextField T="string" @bind-Value="_mappingName" Label="Name" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="mapping-name" />
+            </MudStack>
+            <MudStack Row="true">
+                <MudSelect T="string" Value="_sourceSchema" ValueChanged="@(v => PickSchema(v, true))" Label="Source schema" Variant="Variant.Outlined" Margin="Margin.Dense" data-field="source-schema">
+                    @foreach (var schema in SchemaFiles(project)) { <MudSelectItem T="string" Value="@schema">@schema</MudSelectItem> }
+                </MudSelect>
+                <MudTextField T="string" @bind-Value="_sourceRoot" Label="Source root element" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="source-root" />
+            </MudStack>
+            <MudStack Row="true">
+                <MudSelect T="string" Value="_targetSchema" ValueChanged="@(v => PickSchema(v, false))" Label="Target schema" Variant="Variant.Outlined" Margin="Margin.Dense" data-field="target-schema">
+                    @foreach (var schema in SchemaFiles(project)) { <MudSelectItem T="string" Value="@schema">@schema</MudSelectItem> }
+                </MudSelect>
+                <MudTextField T="string" @bind-Value="_targetRoot" Label="Target root element" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" data-field="target-root" />
+            </MudStack>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddMapping" data-action="add-mapping">Add mapping</MudButton>
+        </MudPaper>
+    }
+</MudStack>
+
+@code {
+    private const long MaxUploadBytes = 20_000_000;
+
+    private string? _openPath, _newFolder, _newName;
+    private string? _mappingId, _mappingName, _sourceSchema, _targetSchema, _sourceRoot, _targetRoot;
+    private readonly List<string> _uploaded = [];
+
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private static IEnumerable<string> SchemaFiles(ZoatStudioProject project) =>
+        ProjectFiles.Build(project).First(g => g.Title == "Schemas").Entries.Select(e => e.Path);
+
+    private async Task Open()
+    {
+        await State.OpenAsync(_openPath ?? "", CancellationToken.None);
+    }
+
+    private async Task OpenRecent(string path)
+    {
+        _openPath = path;
+        await State.OpenAsync(path, CancellationToken.None);
+    }
+
+    private async Task Create()
+    {
+        await State.CreateAsync(_newFolder ?? "", _newName ?? "", CancellationToken.None);
+    }
+
+    private async Task Upload(InputFileChangeEventArgs args, ProjectFileKind kind)
+    {
+        foreach (var file in args.GetMultipleFiles(maximumFileCount: 20))
+        {
+            string content;
+            try
+            {
+                await using var stream = file.OpenReadStream(MaxUploadBytes);
+                using var reader = new StreamReader(stream);
+                content = await reader.ReadToEndAsync();
+            }
+            catch (IOException)
+            {
+                continue;
+            }
+            if (await State.AddFileAsync(kind, file.Name, content, overwrite: false, CancellationToken.None) is { } relative)
+            {
+                _uploaded.Add(relative);
+            }
+        }
+    }
+
+    /// <summary>Choosing a schema fills in its root element; the field stays editable for schemas with several global elements.</summary>
+    private async Task PickSchema(string? relative, bool source)
+    {
+        if (source) { _sourceSchema = relative; } else { _targetSchema = relative; }
+        if (relative is null || State.Project is null || !ZoatStudio.Projects.ProjectPaths.TryResolve(State.Project.Folder, relative, out var full) || !File.Exists(full))
+        {
+            return;
+        }
+        var result = await Analyzer.AnalyzeAsync(
+            new SchemaInput([new SchemaSource(Path.GetFileName(full), await File.ReadAllTextAsync(full), Path.GetDirectoryName(full))], []), CancellationToken.None);
+        if (result.Model is { } model)
+        {
+            if (source) { _sourceRoot = model.Root.Name; } else { _targetRoot = model.Root.Name; }
+        }
+    }
+
+    private void AddMapping()
+    {
+        State.AddMapping(_mappingId ?? "", string.IsNullOrWhiteSpace(_mappingName) ? _mappingId ?? "" : _mappingName,
+            new DocumentSpec(_sourceRoot ?? "", new Dictionary<string, string>(), _sourceSchema, []),
+            new DocumentSpec(_targetRoot ?? "", new Dictionary<string, string>(), _targetSchema, []));
+    }
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

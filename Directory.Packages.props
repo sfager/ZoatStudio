@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
   <!--
@@ -35,9 +36,23 @@
     <PackageVersion Include="OllamaSharp" Version="5.5.6" />
   </ItemGroup>
 
+  <!-- M4: versions confirmed with Stephen on 2026-12-20. MudBlazor is referenced by ZoatStudio.Web, bUnit by ZoatStudio.Web.Tests. -->
+  <ItemGroup Label="Web">
+    <PackageVersion Include="MudBlazor" Version="9.16.0" />
+    <PackageVersion Include="bunit" Version="2.15.2" />
+  </ItemGroup>
+
+  <!--
+    Security pin (approved by Stephen 2026-12-20). bUnit and MudBlazor bring Microsoft.Extensions.Validation 10.0.13 into the
+    test project; it has a high-severity advisory (GHSA-rqwp-67g9-2w53, fixed in 10.0.16). Remove the pin once those packages
+    depend on 10.0.16 or later.
+  -->
+  <ItemGroup Label="SecurityPins">
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
+  </ItemGroup>
+
   <!--
     Added at their milestone (see the guide):
-      M4  MudBlazor, bUnit
       M5  BlazorMonaco
       M6  XmlZoat (local NuGet package source, see nuget.config)
   -->

@@ -91,6 +91,23 @@ public class AiSettingsTests
     }
 
     [Test]
+    public void TestLoad_WhenFileAlsoHasOtherSections_StillReadsTheAiProfiles()
+    {
+        // Arrange
+        var path = Write("""
+            { "recentProjects": [ "/a", "/b" ], "somethingNew": { "x": 1 },
+              "ai": { "defaultProfile": "work", "profiles": { "work": { "provider": "openai", "model": "gpt-x", "apiKeyVariable": "WORK_KEY" } } } }
+            """);
+
+        // Act
+        var (settings, problem) = AiAppSettings.Load(path);
+
+        // Assert
+        Assert.That(problem, Is.Null);
+        Assert.That(settings.Resolve("default")!.Model, Is.EqualTo("gpt-x"));
+    }
+
+    [Test]
     public void TestResolve_WhenProfileIsUnknown_ReturnsNull()
     {
         // Arrange

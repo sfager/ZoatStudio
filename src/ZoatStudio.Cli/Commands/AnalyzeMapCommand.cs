@@ -6,6 +6,7 @@ using ZoatStudio.Core.Diagnostics;
 using ZoatStudio.Core.Mapping;
 using ZoatStudio.Core.Projects;
 using ZoatStudio.Mapping;
+using ZoatStudio.Pipeline;
 using ZoatStudio.Projects;
 
 namespace ZoatStudio.Cli.Commands;
@@ -21,7 +22,7 @@ internal static class AnalyzeMapCommand
         TextWriter output, TextWriter error, CancellationToken cancellationToken,
         ClientFactory? clientFactory = null, string? settingsPath = null)
     {
-        var (store, project, exit) = await ProjectPipeline.OpenAsync(path, error, cancellationToken);
+        var (store, project, exit) = await CliProject.OpenAsync(path, error, cancellationToken);
         if (project is null)
         {
             return exit;
@@ -61,8 +62,8 @@ internal static class AnalyzeMapCommand
 
         var definition = mapping.Definition;
         var diagnostics = new List<Diagnostic>();
-        var source = ProjectPipeline.Analyze(project, definition.Source, "source", diagnostics);
-        var target = ProjectPipeline.Analyze(project, definition.Target, "target", diagnostics);
+        var source = ProjectPipeline.AnalyzeDocument(project, definition.Source, "source", diagnostics);
+        var target = ProjectPipeline.AnalyzeDocument(project, definition.Target, "target", diagnostics);
         foreach (var diagnostic in diagnostics)
         {
             error.WriteLine(DiagnosticFormat.Format(diagnostic));

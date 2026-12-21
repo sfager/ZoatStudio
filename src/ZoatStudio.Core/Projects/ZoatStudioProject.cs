@@ -27,3 +27,6 @@ public sealed record ProjectResult(ZoatStudioProject? Project, IReadOnlyList<Dia
 
 /// <summary>A test case found by convention under <c>tests/&lt;mapping id&gt;/</c>: case-NN.input.xml, with optional .expected.xml and .parameters.json.</summary>
 public sealed record ProjectTestCase(string Name, string InputPath, string? ExpectedPath, string? ParametersPath);
+
+/// <summary>Where an uploaded file goes in a project folder.</summary>
+public enum ProjectFileKind { Schema, SourceSample, TargetSample }

@@ -3,7 +3,7 @@ using System.Text.Json;
 using ZoatStudio.Core.Diagnostics;
 using ZoatStudio.Core.Projects;
 using ZoatStudio.Engines;
-using ZoatStudio.Projects;
+using ZoatStudio.Pipeline;
 
 namespace ZoatStudio.Cli.Commands;
 
@@ -24,7 +24,7 @@ internal static class TestCommand
 
     internal static async Task<int> RunAsync(string path, bool includeSuggested, TimeSpan timeout, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
-        var (_, project, exit) = await ProjectPipeline.OpenAsync(path, error, cancellationToken);
+        var (_, project, exit) = await CliProject.OpenAsync(path, error, cancellationToken);
         if (project is null)
         {
             return exit;
@@ -34,38 +34,29 @@ internal static class TestCommand
         var failures = 0;
         foreach (var mapping in project.Mappings)
         {
-            var run = ProjectPipeline.Generate(project, mapping, includeSuggested);
-            foreach (var diagnostic in run.Diagnostics)
+            var run = await ProjectPipeline.TestMappingAsync(project, mapping, includeSuggested, timeout, registry, cancellationToken);
+            foreach (var diagnostic in run.Run.Diagnostics)
             {
                 error.WriteLine(DiagnosticFormat.Format(diagnostic));
             }
-            if (run.Generation?.Xslt is null)
+            if (run.Run.Generation?.Xslt is null)
             {
                 failures++;
                 continue;
             }
-
-            var version = mapping.Definition.Output.XsltVersion;
-            project.Manifest.Engines.TryGetValue(version == Core.Mapping.XsltVersion.V1_0 ? "1.0" : "2.0", out var preferred);
-            var (engine, problem) = registry.Resolve(version, preferred);
-            if (engine is null)
+            if (run.EngineProblem is { } problem)
             {
-                error.WriteLine(DiagnosticFormat.Format(problem!));
+                error.WriteLine(DiagnosticFormat.Format(problem));
                 failures++;
                 continue;
             }
-
-            var cases = ProjectStore.FindTestCases(project, mapping.Definition.Id);
-            if (cases.Count == 0)
+            if (run.NoTestCases)
             {
-                output.WriteLine($"{mapping.Definition.Id}: no test cases found under tests/{mapping.Definition.Id}/");
+                output.WriteLine($"{run.MappingId}: no test cases found under tests/{run.MappingId}/");
                 continue;
             }
 
-            var targetXsd = LoadTargetSchema(project, mapping, out var xsdFolder);
-            var testCases = cases.Select(c => ToTestCase(c)).ToList();
-            var result = await new TestRunner(engine).RunAsync(run.Generation, testCases, new TestRunOptions(targetXsd, xsdFolder, timeout), cancellationToken);
-
+            var result = run.Result!;
             foreach (var diagnostic in result.CompileDiagnostics)
             {
                 error.WriteLine(DiagnosticFormat.Format(diagnostic));
@@ -77,7 +68,7 @@ internal static class TestCommand
             }
             foreach (var testCase in result.Cases)
             {
-                output.WriteLine($"{(testCase.Passed ? "PASS" : "FAIL")} {mapping.Definition.Id}/{testCase.Name} ({testCase.Duration.TotalMilliseconds:0} ms)");
+                output.WriteLine($"{(testCase.Passed ? "PASS" : "FAIL")} {run.MappingId}/{testCase.Name} ({testCase.Duration.TotalMilliseconds:0} ms)");
                 foreach (var message in testCase.Messages)
                 {
                     output.WriteLine($"  xsl:message: {message}");
@@ -95,20 +86,5 @@ internal static class TestCommand
 
         output.WriteLine(failures == 0 ? "All tests passed." : $"{failures} failure(s).");
         return failures == 0 ? 0 : 1;
-    }
-
-    private static XsltTestCase ToTestCase(ProjectTestCase file) =>
-        new(file.Name, File.ReadAllText(file.InputPath), file.ExpectedPath is null ? null : File.ReadAllText(file.ExpectedPath),
-            file.ParametersPath is null ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file.ParametersPath)));
-
-    private static string? LoadTargetSchema(ZoatStudioProject project, LoadedMapping mapping, out string? folder)
-    {
-        folder = null;
-        if (mapping.Definition.Target.SchemaRef is not { } relative || !ProjectPaths.TryResolve(project.Folder, relative, out var full) || !File.Exists(full))
-        {
-            return null;
-        }
-        folder = Path.GetDirectoryName(full);
-        return File.ReadAllText(full);
     }
 }

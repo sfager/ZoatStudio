@@ -1,0 +1,56 @@
+@using ZoatStudio.Core.Diagnostics
+@implements IDisposable
+@inject WorkspaceState State
+
+<section class="diagnostics" aria-label="Diagnostics">
+    <div class="diagnostics-head">
+        <strong>Diagnostics (@State.Diagnostics.Count)</strong>
+        <MudButton Size="Size.Small" OnClick="ToggleSort" data-sort>Sort: @(_bySeverity ? "severity" : "order found")</MudButton>
+    </div>
+    @if (State.TestOutput.Count > 0)
+    {
+        <div class="test-output" data-test-output>
+            @foreach (var line in State.TestOutput)
+            {
+                <div class="@(line.StartsWith("FAIL") ? "diagnostic Error" : "")">@line</div>
+            }
+        </div>
+    }
+    <MudSimpleTable Dense="true" Hover="true" Class="diagnostic-table">
+        <tbody>
+        @foreach (var diagnostic in Sorted())
+        {
+            var item = diagnostic;
+            <tr @onclick="@(() => State.Select(item))" class="diagnostic-row @item.Severity">
+                <td>@item.Severity</td>
+                <td>@item.Code</td>
+                <td>@item.Message</td>
+                <td>@Where(item)</td>
+            </tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+</section>
+
+@code {
+    private bool _bySeverity = true;
+
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void ToggleSort() => _bySeverity = !_bySeverity;
+
+    /// <summary>Errors first, then warnings, then information; the order found is kept inside each group.</summary>
+    private IEnumerable<Diagnostic> Sorted() =>
+        _bySeverity ? State.Diagnostics.OrderByDescending(d => (int)d.Severity) : State.Diagnostics;
+
+    private static string Where(Diagnostic diagnostic) => diagnostic.Location switch
+    {
+        { File: { } file, RuleId: { } rule } => $"{file} · rule {rule}",
+        { File: { } file } => file,
+        _ => "",
+    };
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

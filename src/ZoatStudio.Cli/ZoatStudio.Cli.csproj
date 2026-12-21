@@ -37,5 +37,6 @@
     <ProjectReference Include="../ZoatStudio.AI/ZoatStudio.AI.csproj" />
     <ProjectReference Include="../ZoatStudio.AI.Providers/ZoatStudio.AI.Providers.csproj" />
     <ProjectReference Include="../ZoatStudio.Projects/ZoatStudio.Projects.csproj" />
+    <ProjectReference Include="../ZoatStudio.Pipeline/ZoatStudio.Pipeline.csproj" />
   </ItemGroup>
 </Project>

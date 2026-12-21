@@ -1,0 +1,32 @@
+@implements IDisposable
+@inject WorkspaceState State
+
+<aside class="explorer" aria-label="Project explorer">
+    @if (State.Project is not { } project)
+    {
+        <MudText Typo="Typo.body2" Class="pa-3">No project is open.</MudText>
+    }
+    else
+    {
+        <MudText Typo="Typo.subtitle2" Class="px-3 pt-3" data-project-name>@project.Manifest.Name</MudText>
+        @foreach (var group in ProjectFiles.Build(project))
+        {
+            <MudText Typo="Typo.overline" Class="px-3 pt-2" data-group="@group.Title">@group.Title (@group.Entries.Count)</MudText>
+            <MudList T="string" Dense="true" Class="py-0">
+                @foreach (var entry in group.Entries)
+                {
+                    var path = entry.Path;
+                    <MudListItem T="string" OnClick="@(() => State.SelectFile(path))" Class="@(State.SelectedFile == path ? "selected" : null)" data-path="@path">@entry.Label</MudListItem>
+                }
+            </MudList>
+        }
+    }
+</aside>
+
+@code {
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

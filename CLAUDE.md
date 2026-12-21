@@ -65,7 +65,8 @@ Set `ZOATSTUDIO_UPDATE_GOLDEN=1` to accept golden-file changes on purpose.
 | `ZoatStudio.AI` | Core, Schema, Mapping, `Microsoft.Extensions.AI` (no provider packages) |
 | `ZoatStudio.AI.Providers` | Core, AI, `Microsoft.Extensions.AI.OpenAI`, `OllamaSharp` (ADR 0008) |
 | `ZoatStudio.Projects` | Core, Mapping |
-| `ZoatStudio.Cli`, `ZoatStudio.Web` | any of the above |
+| `ZoatStudio.Pipeline` | Core, Schema, Mapping, Generator, Engines, Projects (no JSON Schema validator; hosts pass their own, ADR 0010) |
+| `ZoatStudio.Cli`, `ZoatStudio.Web` | any of the above (MudBlazor only in Web; bUnit only in Web.Tests) |
 
 Tests live in `tests/ZoatStudio.*.Tests`; shared scenarios in `tests/Fixtures/`.
 
@@ -94,4 +95,11 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 - **Not verified:** the OpenAI client (only constructed in tests, never called). Schemas of
   more than 400 nodes are analyzed in one request (ZS5020 warning), not split per subtree (ADR 0009). The Web project does
   not use the AI pipeline yet. `ZoatStudio.Generator.Tests` still has no tests of its own.
-- **Next:** M4, mapping workspace (guide: Milestones).
+- **M4 PR A (shell, on branch `m4a-web-shell-projects`, not merged):** MudBlazor layout with command bar (Open, New, Save, Generate,
+  Run tests, Cancel), project explorer, diagnostics panel (sort by severity, click selects the rule or file), Project page
+  (open by typed path, recent projects, new project, upload schemas and samples, new mapping with its root rule),
+  `WorkspaceState`, shared `ZoatStudio.Pipeline`, `settings.json` sections. ADR 0010; codes ZS2046-ZS2052. Packages approved
+  2026-12-20: MudBlazor 9.16.0, bUnit 2.15.2, and a pin of `Microsoft.Extensions.Validation` 10.0.16 (advisory).
+  **M4a done when:** these flows pass in bUnit (open, new, upload, new mapping, save and reopen byte-identical, explorer, diagnostics
+  sort and click, Documents upload) and `dotnet build` and `dotnet test` are clean. **Not verified in a real browser** (see ADR 0010).
+- **Next:** M4 PR B, mapping workspace (trees, drag and drop, inspector, approve/reject, filters, background validation).

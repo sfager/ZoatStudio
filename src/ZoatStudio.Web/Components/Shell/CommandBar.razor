@@ -1,0 +1,35 @@
+@implements IDisposable
+@inject WorkspaceState State
+@inject NavigationManager Navigation
+
+<MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="command-bar">
+    <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.FolderOpen" OnClick="GoToProject" data-command="open">Open project</MudButton>
+    <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.CreateNewFolder" OnClick="GoToProject" data-command="new">New project</MudButton>
+    <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Save" Disabled="@(!CanRun)" OnClick="Save" data-command="save">Save@(State.IsDirty ? " *" : "")</MudButton>
+    <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Build" Disabled="@(!CanRun)" OnClick="Generate" data-command="generate">Generate</MudButton>
+    <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="@(!CanRun)" OnClick="RunTests" data-command="test">Run tests</MudButton>
+    @if (State.Busy is { } busy)
+    {
+        <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Inherit" />
+        <MudText Typo="Typo.body2" data-busy>@busy…</MudText>
+        <MudButton Color="Color.Warning" Variant="Variant.Filled" Size="Size.Small" OnClick="State.Cancel" data-command="cancel">Cancel</MudButton>
+    }
+</MudStack>
+
+@code {
+    private bool CanRun => State.Project is not null && State.Busy is null;
+
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void GoToProject() => Navigation.NavigateTo("/");
+
+    private Task Save() => State.SaveAsync(CancellationToken.None);
+
+    private Task Generate() => State.GenerateAsync(CancellationToken.None);
+
+    private Task RunTests() => State.RunTestsAsync(CancellationToken.None);
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

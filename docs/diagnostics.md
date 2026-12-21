@@ -53,6 +53,13 @@ Every diagnostic code with its meaning. Add a row when a code is introduced.
 | ZS2043 | Error | The project manifest `formatVersion` is not one this version reads. |
 | ZS2044 | Error | A path in the manifest leaves the project folder. |
 | ZS2045 | Error | A mapping file listed in the manifest does not exist. |
+| ZS2046 | Error | New project: the folder already holds a `*.zoatstudio.json` manifest. Nothing is changed. |
+| ZS2047 | Error | New project: the name has no letters or digits, the folder is empty or the path is a file. |
+| ZS2048 | Error | An uploaded file cannot be added: the name is not a plain file name, is hidden, or the extension does not match (`.xsd` for schemas, `.xml` for samples). |
+| ZS2049 | Error | An uploaded file would replace one that already exists in the project. |
+| ZS2050 | Error | A new mapping's id is not a valid name, or the project already has a mapping with that id. |
+| ZS2051 | Warning | A long operation (generate, run tests) was cancelled. |
+| ZS2052 | Error | The project could not be saved (the folder is read-only, full or in use). |
 | ZS3002 | Error | No emitter exists for the requested XSLT version. The XSLT 2.0 emitter arrives with the XmlZoat adapter in M6. |
 | ZS3003 | Error | The top-level rule is rejected or only suggested (without `--include-suggested`), so nothing would be generated. |
 | ZS3005 | Warning | A suggested rule was included because `--include-suggested` was set. One per rule. |

@@ -88,6 +88,79 @@ public sealed class ProjectStore(MappingSerializer serializer) : IProjectStore
         }
     }
 
+    /// <summary>
+    /// Creates a new project: the manifest, the folder layout and a .gitignore for generated/ and .zoatstudio/. An existing folder
+    /// is fine (the project is added to it) unless it already holds a manifest.
+    /// </summary>
+    public async Task<ProjectResult> CreateAsync(string folder, string name, CancellationToken cancellationToken)
+    {
+        var fileStem = ManifestStem(name);
+        if (fileStem.Length == 0 || string.IsNullOrWhiteSpace(folder))
+        {
+            return Failed(ProjectDiagnosticCodes.InvalidProjectName, "A project needs a folder and a name that has letters or digits.");
+        }
+        var full = Path.GetFullPath(folder);
+        if (File.Exists(full))
+        {
+            return Failed(ProjectDiagnosticCodes.InvalidProjectName, $"'{folder}' is a file, not a folder.");
+        }
+        if (Directory.Exists(full) && Directory.GetFiles(full, "*.zoatstudio.json").Length > 0)
+        {
+            return Failed(ProjectDiagnosticCodes.ProjectExists, $"'{folder}' already contains a project.");
+        }
+
+        foreach (var sub in new[] { "schemas", "samples/source", "samples/target", "mappings", "tests" })
+        {
+            Directory.CreateDirectory(Path.Combine(full, sub.Replace('/', Path.DirectorySeparatorChar)));
+        }
+        var ignore = Path.Combine(full, ".gitignore");
+        if (!File.Exists(ignore))
+        {
+            await WriteAtomicAsync(ignore, "generated/\n.zoatstudio/\n", cancellationToken).ConfigureAwait(false);
+        }
+
+        var manifest = new ProjectManifest(
+            ProjectManifest.CurrentFormatVersion, name.Trim(), [],
+            new Dictionary<string, string> { ["1.0"] = "xslcompiledtransform", ["2.0"] = "xmlzoat" }, new AiSettings());
+        var project = new ZoatStudioProject(full, Path.Combine(full, fileStem + ".zoatstudio.json"), manifest, []);
+        await SaveAsync(project, cancellationToken).ConfigureAwait(false);
+        return new ProjectResult(project, []);
+    }
+
+    /// <summary>
+    /// Adds an uploaded file to schemas/ or samples/. The name is reduced to a plain file name and the extension must match the
+    /// kind (.xsd or .xml). An existing file is refused unless <paramref name="overwrite"/> is set.
+    /// </summary>
+    public async Task<(string? RelativePath, Diagnostic? Problem)> AddFileAsync(
+        ZoatStudioProject project, ProjectFileKind kind, string fileName, string content, bool overwrite, CancellationToken cancellationToken)
+    {
+        var name = Path.GetFileName(fileName.Replace('\\', '/'));
+        var extension = kind == ProjectFileKind.Schema ? ".xsd" : ".xml";
+        if (name.Length == 0 || name.StartsWith('.') || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || !name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, new Diagnostic(Severity.Error, ProjectDiagnosticCodes.FileNotAccepted,
+                $"'{fileName}' cannot be added: use a plain file name ending in {extension}."));
+        }
+        var folder = kind switch
+        {
+            ProjectFileKind.Schema => "schemas",
+            ProjectFileKind.SourceSample => "samples/source",
+            _ => "samples/target",
+        };
+        var relative = $"{folder}/{name}";
+        if (!ProjectPaths.TryResolve(project.Folder, relative, out var full))
+        {
+            return (null, new Diagnostic(Severity.Error, ProjectDiagnosticCodes.PathOutsideProject, $"'{relative}' is outside the project folder."));
+        }
+        if (File.Exists(full) && !overwrite)
+        {
+            return (null, new Diagnostic(Severity.Error, ProjectDiagnosticCodes.FileExists, $"'{relative}' already exists in the project."));
+        }
+        await WriteAtomicAsync(full, content, cancellationToken).ConfigureAwait(false);
+        return (relative, null);
+    }
+
     /// <summary>Writes generated/&lt;mapping id&gt;.xslt, replacing the previous file.</summary>
     public async Task<string> WriteGeneratedAsync(ZoatStudioProject project, string mappingId, string xslt, CancellationToken cancellationToken)
     {
@@ -116,6 +189,15 @@ public sealed class ProjectStore(MappingSerializer serializer) : IProjectStore
             })
             .ToList();
     }
+
+    private static ProjectResult Failed(string code, string message) =>
+        new(null, [new Diagnostic(Severity.Error, code, message)]);
+
+    /// <summary>"Customer integration" becomes "CustomerIntegration": words joined, anything but letters, digits, '.', '-' and '_' removed.</summary>
+    internal static string ManifestStem(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(word => new string(word.Where(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_').ToArray()))
+            .Select(word => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..])).TrimStart('.');
 
     private static string? FindManifest(string path, List<Diagnostic> diagnostics)
     {

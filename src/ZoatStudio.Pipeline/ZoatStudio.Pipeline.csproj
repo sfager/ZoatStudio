@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The project pipeline shared by the CLI and Web: analyse documents, validate, generate, compile, test. No JSON Schema validator
+       is referenced here; the host passes one in through ProjectStore, so the JsonSchema.Net opt-out stays a host choice. -->
+  <ItemGroup>
+    <ProjectReference Include="../ZoatStudio.Core/ZoatStudio.Core.csproj" />
+    <ProjectReference Include="../ZoatStudio.Schema/ZoatStudio.Schema.csproj" />
+    <ProjectReference Include="../ZoatStudio.Mapping/ZoatStudio.Mapping.csproj" />
+    <ProjectReference Include="../ZoatStudio.Generator/ZoatStudio.Generator.csproj" />
+    <ProjectReference Include="../ZoatStudio.Engines/ZoatStudio.Engines.csproj" />
+    <ProjectReference Include="../ZoatStudio.Projects/ZoatStudio.Projects.csproj" />
+  </ItemGroup>
+</Project>
