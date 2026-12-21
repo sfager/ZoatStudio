@@ -9,8 +9,11 @@ namespace ZoatStudio.Web.Tests;
 [TestFixture]
 public class ProjectPageTests
 {
-    private static void Type(IRenderedComponent<ZoatStudio.Web.Components.Layout.MainLayout> layout, string label, string value) =>
+    private static void Type(IRenderedComponent<ZoatStudio.Web.Components.Layout.MainLayout> layout, string label, string value)
+    {
         layout.FindComponents<MudTextField<string>>().First(f => f.Instance.Label == label).Find("input").Input(value);
+        WebTestHost.Settle(layout);
+    }
 
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 
@@ -161,8 +164,11 @@ public class ProjectPageTests
         // Act
         Type(layout, "Id", "customer-to-person");
         layout.Find("[data-field='source.schema']").Change("schemas/customer.xsd");
+        WebTestHost.Settle(layout);
         layout.Find("[data-field='target.schema']").Change("schemas/person.xsd");
+        WebTestHost.Settle(layout);
         layout.WaitForState(() => FieldValue(layout, "Source root element") == "Customer" && FieldValue(layout, "Target root element") == "Person", TimeSpan.FromSeconds(10));
+        WebTestHost.Settle(layout);
         layout.Find("button[data-action='add-mapping']").Click();
         await host.State.SaveAsync(CancellationToken.None);
 
@@ -184,6 +190,7 @@ public class ProjectPageTests
         var layout = host.RenderInLayout<Home>();
 
         // Act
+        WebTestHost.Settle(layout);
         layout.Find("button[data-action='add-mapping']").Click();
 
         // Assert
@@ -204,9 +211,12 @@ public class ProjectPageTests
 
         // Act
         layout.Find("[data-field='source.sample:samples/source/c.xml']").Change(true);
+        WebTestHost.Settle(layout);
         layout.WaitForState(() => FieldValue(layout, "Source root element") == "Customer", TimeSpan.FromSeconds(10));
         layout.Find("[data-field='target.sample:samples/target/p.xml']").Change(true);
+        WebTestHost.Settle(layout);
         layout.WaitForState(() => FieldValue(layout, "Target root element") == "Person", TimeSpan.FromSeconds(10));
+        WebTestHost.Settle(layout);
         layout.Find("button[data-action='add-mapping']").Click();
 
         // Assert
@@ -234,6 +244,7 @@ public class ProjectPageTests
         Type(layout, "Target root element", "B");
 
         // Act
+        WebTestHost.Settle(layout);
         layout.Find("button[data-action='add-mapping']").Click();
 
         // Assert
@@ -251,6 +262,7 @@ public class ProjectPageTests
         Type(layout, "Id", "m1");
 
         // Act
+        WebTestHost.Settle(layout);
         layout.Find("button[data-action='add-mapping']").Click();
 
         // Assert
@@ -268,9 +280,12 @@ public class ProjectPageTests
         var layout = host.RenderInLayout<Home>();
         Type(layout, "Id", "m1");
         layout.Find("[data-field='source.sample:samples/source/a.xml']").Change(true);
+        WebTestHost.Settle(layout);
         layout.WaitForState(() => FieldValue(layout, "Source root element") == "A", TimeSpan.FromSeconds(10));
         layout.Find("[data-field='target.sample:samples/source/a.xml']").Change(true);
+        WebTestHost.Settle(layout);
         layout.WaitForState(() => FieldValue(layout, "Target root element") == "A", TimeSpan.FromSeconds(10));
+        WebTestHost.Settle(layout);
         layout.Find("button[data-action='add-mapping']").Click();
         var before = layout.Find("button[data-command='save']").TextContent;
 

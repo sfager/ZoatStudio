@@ -92,11 +92,14 @@ public sealed class MappingWorkspace : IDisposable
         {
             var diagnostics = new List<Diagnostic>();
             var definition = mapping.Definition;
-            (_source, _target) = await Task.Run(() => (
+            // Analyse off the dispatcher, but resume on it (no ConfigureAwait(false)): the state below is read by renders, and a
+            // half-updated state (models set, drag not yet cleared) let a drop that began in between be lost.
+            var (source, target) = await Task.Run(() => (
                 ProjectPipeline.AnalyzeDocument(project, definition.Source, "source", diagnostics),
-                ProjectPipeline.AnalyzeDocument(project, definition.Target, "target", diagnostics)), cancellationToken).ConfigureAwait(false);
-            _loadedKey = key;
+                ProjectPipeline.AnalyzeDocument(project, definition.Target, "target", diagnostics)), cancellationToken);
             SelectedSource = SelectedTarget = Dragging = null;
+            (_source, _target) = (source, target);
+            _loadedKey = key;
             if (diagnostics.Count > 0)
             {
                 _state.Report(diagnostics);

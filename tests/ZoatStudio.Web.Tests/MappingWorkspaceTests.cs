@@ -27,7 +27,8 @@ public class MappingWorkspaceTests
             new DocumentSpec("Customer", new Dictionary<string, string>(), "schemas/customer.xsd", []),
             new DocumentSpec("Person", new Dictionary<string, string>(), "schemas/person.xsd", []));
         var layout = host.RenderInLayout<MappingWorkspacePage>();
-        layout.WaitForState(() => layout.FindAll("[data-source]").Count > 0 && layout.FindAll("[data-target]").Count > 0, Wait);
+        layout.WaitForState(() => layout.FindAll("[data-source]").Count > 0 && layout.FindAll("[data-target]").Count > 0 && !host.Context.Services.GetRequiredService<ZoatStudio.Web.Services.MappingWorkspace>().IsLoading, Wait);
+        WebTestHost.Settle(layout);
         return layout;
     }
 
@@ -50,14 +51,26 @@ public class MappingWorkspaceTests
         Source(layout, sourcePath).DragStart(new DragEventArgs());
         Target(layout, targetPath).DragOver(new DragEventArgs());
         Target(layout, targetPath).Drop(new DragEventArgs());
+        WebTestHost.Settle(layout);
     }
 
-    private static void Pick(IRenderedComponent<MainLayout> layout, string field, string value) =>
+    private static void Pick(IRenderedComponent<MainLayout> layout, string field, string value)
+    {
         layout.Find($"[data-field='{field}']").Change(value);
+        WebTestHost.Settle(layout);
+    }
 
-    private static void Click(IRenderedComponent<MainLayout> layout, string action) => layout.Find($"[data-action='{action}']").Click();
+    private static void Click(IRenderedComponent<MainLayout> layout, string action)
+    {
+        layout.Find($"[data-action='{action}']").Click();
+        WebTestHost.Settle(layout);
+    }
 
-    private static void SelectRule(IRenderedComponent<MainLayout> layout, string id) => layout.Find($"[data-rule='{id}']").Click();
+    private static void SelectRule(IRenderedComponent<MainLayout> layout, string id)
+    {
+        layout.Find($"[data-rule='{id}']").Click();
+        WebTestHost.Settle(layout);
+    }
 
     // ---- trees and drop --------------------------------------------------------------------------------------
 
