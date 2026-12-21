@@ -1,0 +1,150 @@
+@using ZoatStudio.Core.Mapping
+@using ZoatStudio.Mapping
+
+@* One form per value kind. Plain HTML controls, so each field is a real, labelled input. A nested value (a concat part, a function
+   argument, a lookup key, a conditional branch) is this same component again. *@
+<div class="value-editor" data-value="@Path">
+    <label>Kind
+        <select data-field="@F("kind")" value="@ValueExprs.KindOf(Value)" @onchange="ChangeKind">
+            @foreach (var kind in ValueExprs.Kinds)
+            {
+                <option value="@kind" disabled="@(!ValueExprs.IsAvailable(kind, Definition) && kind != ValueExprs.KindOf(Value))">@Label(kind)</option>
+            }
+        </select>
+    </label>
+    @if (!ValueExprs.IsAvailable("param", Definition) || !ValueExprs.IsAvailable("lookup", Definition))
+    {
+        <span class="hint" data-hint="@F("declare")">
+            @if (!ValueExprs.IsAvailable("param", Definition)) { <text>No stylesheet parameters are declared, so "parameter" is not offered. </text> }
+            @if (!ValueExprs.IsAvailable("lookup", Definition)) { <text>No lookup tables are declared, so "lookup" is not offered.</text> }
+        </span>
+    }
+
+    @switch (Value)
+    {
+        case PathExpr path:
+            <label>Source path <input type="text" data-field="@F("path")" value="@path.Path" @onchange="@(e => Set(path with { Path = Text(e) }))" /></label>
+            break;
+        case ConstExpr constant:
+            <label>Text <input type="text" data-field="@F("value")" value="@constant.Value" @onchange="@(e => Set(constant with { Value = Text(e) }))" /></label>
+            break;
+        case ParamExpr parameter:
+            <label>Parameter
+                <select data-field="@F("name")" value="@parameter.Name" @onchange="@(e => Set(parameter with { Name = Text(e) }))">
+                    @if (!Definition.Parameters.Any(p => p.Name == parameter.Name)) { <option value="@parameter.Name">@parameter.Name (not declared)</option> }
+                    @foreach (var declared in Definition.Parameters) { <option value="@declared.Name">@declared.Name</option> }
+                </select>
+            </label>
+            break;
+        case ConcatExpr concat:
+            <label>Separator <input type="text" data-field="@F("separator")" value="@concat.Separator" @onchange="@(e => Set(concat with { Separator = Text(e) }))" /></label>
+            <label><input type="checkbox" data-field="@F("skipEmpty")" checked="@concat.SkipEmpty" @onchange="@(e => Set(concat with { SkipEmpty = (bool)e.Value! }))" /> Skip empty parts</label>
+            @for (var i = 0; i < concat.Parts.Count; i++)
+            {
+                var at = i;
+                <div class="nested">
+                    <strong>Part @(at + 1)</strong>
+                    <ValueExprEditor Path="@($"{Path}.parts[{at}]")" Value="concat.Parts[at]" Definition="Definition"
+                                     ValueChanged="@(v => Set(concat with { Parts = [.. concat.Parts.Select((p, n) => n == at ? v : p)] }))" />
+                    <button type="button" data-action="@F($"parts[{at}].remove")" disabled="@(concat.Parts.Count == 1)"
+                            @onclick="@(() => Set(concat with { Parts = [.. concat.Parts.Where((_, n) => n != at)] }))">Remove part</button>
+                </div>
+            }
+            <button type="button" data-action="@F("parts.add")" @onclick="@(() => Set(concat with { Parts = [.. concat.Parts, new PathExpr(".")] }))">Add part</button>
+            break;
+        case FuncExpr function:
+            var arity = MappingValidator.ArityOf(function.Name) ?? (0, int.MaxValue);
+            <label>Function
+                <select data-field="@F("name")" value="@function.Name" @onchange="@(e => Set(ValueExprs.Function(Text(e), function.Args)))">
+                    @foreach (var name in MappingValidator.FunctionNames) { <option value="@name">@name</option> }
+                </select>
+            </label>
+            @for (var i = 0; i < function.Args.Count; i++)
+            {
+                var at = i;
+                <div class="nested">
+                    <strong>Argument @(at + 1)</strong>
+                    <ValueExprEditor Path="@($"{Path}.args[{at}]")" Value="function.Args[at]" Definition="Definition"
+                                     ValueChanged="@(v => Set(function with { Args = [.. function.Args.Select((a, n) => n == at ? v : a)] }))" />
+                    <button type="button" data-action="@F($"args[{at}].remove")" disabled="@(function.Args.Count <= arity.Min)"
+                            @onclick="@(() => Set(function with { Args = [.. function.Args.Where((_, n) => n != at)] }))">Remove argument</button>
+                </div>
+            }
+            <button type="button" data-action="@F("args.add")" disabled="@(function.Args.Count >= arity.Max)"
+                    @onclick="@(() => Set(function with { Args = [.. function.Args, new ConstExpr("")] }))">Add argument</button>
+            break;
+        case LookupExpr lookup:
+            <label>Lookup table
+                <select data-field="@F("table")" value="@lookup.Table" @onchange="@(e => Set(lookup with { Table = Text(e) }))">
+                    @if (!Definition.LookupTables.Any(t => t.Name == lookup.Table)) { <option value="@lookup.Table">@lookup.Table (not declared)</option> }
+                    @foreach (var table in Definition.LookupTables) { <option value="@table.Name">@table.Name</option> }
+                </select>
+            </label>
+            <div class="nested">
+                <strong>Key</strong>
+                <ValueExprEditor Path="@($"{Path}.key")" Value="lookup.Key" Definition="Definition" ValueChanged="@(v => Set(lookup with { Key = v }))" />
+            </div>
+            <label>Default when the key is missing <input type="text" data-field="@F("default")" value="@lookup.Default" @onchange="@(e => Set(lookup with { Default = Optional(e) }))" /></label>
+            break;
+        case ChooseExpr choose:
+            @for (var i = 0; i < choose.When.Count; i++)
+            {
+                var at = i;
+                var branch = choose.When[at];
+                <div class="nested">
+                    <strong>When @(at + 1)</strong>
+                    <label>Test (XPath) <input type="text" data-field="@F($"when[{at}].test")" value="@branch.Test"
+                                               @onchange="@(e => Set(choose with { When = [.. choose.When.Select((w, n) => n == at ? w with { Test = Text(e) } : w)] }))" /></label>
+                    <ValueExprEditor Path="@($"{Path}.when[{at}].value")" Value="branch.Value" Definition="Definition"
+                                     ValueChanged="@(v => Set(choose with { When = [.. choose.When.Select((w, n) => n == at ? w with { Value = v } : w)] }))" />
+                    <button type="button" data-action="@F($"when[{at}].remove")" disabled="@(choose.When.Count == 1)"
+                            @onclick="@(() => Set(choose with { When = [.. choose.When.Where((_, n) => n != at)] }))">Remove case</button>
+                </div>
+            }
+            <button type="button" data-action="@F("when.add")" @onclick="@(() => Set(choose with { When = [.. choose.When, new WhenBranch("true()", new ConstExpr(""))] }))">Add case</button>
+            <label><input type="checkbox" data-field="@F("hasOtherwise")" checked="@(choose.Otherwise is not null)"
+                          @onchange="@(e => Set(choose with { Otherwise = (bool)e.Value! ? new ConstExpr("") : null }))" /> Otherwise</label>
+            @if (choose.Otherwise is { } otherwise)
+            {
+                <div class="nested">
+                    <ValueExprEditor Path="@($"{Path}.otherwise")" Value="otherwise" Definition="Definition" ValueChanged="@(v => Set(choose with { Otherwise = v }))" />
+                </div>
+            }
+            break;
+        case XPathExpr xpath:
+            <label>XPath <input type="text" data-field="@F("expression")" value="@xpath.Expression" @onchange="@(e => Set(xpath with { Expression = Text(e) }))" /></label>
+            break;
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ValueExpr Value { get; set; } = default!;
+    [Parameter] public EventCallback<ValueExpr> ValueChanged { get; set; }
+    [Parameter, EditorRequired] public MappingDefinition Definition { get; set; } = default!;
+
+    /// <summary>Where this editor sits in the value, such as <c>value.parts[1]</c>. Used in the data-field names.</summary>
+    [Parameter] public string Path { get; set; } = "value";
+
+    private string F(string field) => $"{Path}.{field}";
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+
+    private static string? Optional(ChangeEventArgs e) => string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString();
+
+    private Task Set(ValueExpr value) => ValueChanged.InvokeAsync(value);
+
+    private Task ChangeKind(ChangeEventArgs e) => Set(ValueExprs.Create(Text(e), Definition, Value));
+
+    private static string Label(string kind) => kind switch
+    {
+        "path" => "Source path (direct)",
+        "const" => "Constant",
+        "param" => "Parameter",
+        "concat" => "Concatenate",
+        "func" => "Function",
+        "lookup" => "Lookup table",
+        "choose" => "Conditional",
+        "xpath" => "Raw XPath",
+        _ => kind,
+    };
+}

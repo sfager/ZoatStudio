@@ -75,8 +75,20 @@ public sealed class ProjectStore(MappingSerializer serializer) : IProjectStore
         return new ProjectResult(new ZoatStudioProject(projectFolder, manifestFile, manifest, mappings), diagnostics);
     }
 
+    /// <summary>
+    /// Schema violations in the mappings, which would make the saved files unreadable. Semantic problems (a path that does not exist)
+    /// are not checked here: work in progress can be saved.
+    /// </summary>
+    public IReadOnlyList<Diagnostic> CheckBeforeSave(ZoatStudioProject project) =>
+        [.. project.Mappings.SelectMany(m => serializer.CheckSchema(m.Definition, m.RelativePath))];
+
+    /// <exception cref="InvalidOperationException">A mapping does not pass <see cref="CheckBeforeSave"/>; nothing is written.</exception>
     public async Task SaveAsync(ZoatStudioProject project, CancellationToken cancellationToken)
     {
+        if (CheckBeforeSave(project) is { Count: > 0 } violations)
+        {
+            throw new InvalidOperationException($"Not saved: {violations[0].Location?.File}: {violations[0].Message}");
+        }
         await WriteAtomicAsync(project.ManifestFile, JsonSerializer.Serialize(project.Manifest, ManifestJson) + "\n", cancellationToken).ConfigureAwait(false);
         foreach (var mapping in project.Mappings)
         {

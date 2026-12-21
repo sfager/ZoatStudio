@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject WorkspaceState State
+@inject NavigationManager Navigation
 
 <aside class="explorer" aria-label="Project explorer">
     @if (State.Project is not { } project)
@@ -16,7 +17,7 @@
                 @foreach (var entry in group.Entries)
                 {
                     var path = entry.Path;
-                    <MudListItem T="string" OnClick="@(() => State.SelectFile(path))" Class="@(State.SelectedFile == path ? "selected" : null)" data-path="@path">@entry.Label</MudListItem>
+                    <MudListItem T="string" OnClick="@(() => Open(path))" Class="@(State.SelectedFile == path ? "selected" : null)" data-path="@path">@entry.Label</MudListItem>
                 }
             </MudList>
         }
@@ -25,6 +26,16 @@
 
 @code {
     protected override void OnInitialized() => State.Changed += OnChanged;
+
+    /// <summary>Selects the file; a mapping file also opens the Mapping workspace.</summary>
+    private void Open(string path)
+    {
+        State.SelectFile(path);
+        if (State.Project?.Mappings.Any(m => m.RelativePath == path) == true)
+        {
+            Navigation.NavigateTo("/mapping");
+        }
+    }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
 

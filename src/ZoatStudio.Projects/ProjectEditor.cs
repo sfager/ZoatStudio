@@ -29,6 +29,19 @@ public static partial class ProjectEditor
             return (null, new Diagnostic(Severity.Error, ProjectDiagnosticCodes.InvalidMappingId,
                 $"The mapping id '{definition.Id}' must start with a letter or underscore and use only letters, digits, '.', '-' and '_'."));
         }
+        if (string.IsNullOrWhiteSpace(definition.Source.Root) || string.IsNullOrWhiteSpace(definition.Target.Root))
+        {
+            return (null, new Diagnostic(Severity.Error, ProjectDiagnosticCodes.InvalidMappingRoot,
+                "A mapping needs the name of its source root element and of its target root element. Pick a schema, or type the names."));
+        }
+        foreach (var (side, spec) in new[] { ("source", definition.Source), ("target", definition.Target) })
+        {
+            if (string.IsNullOrWhiteSpace(spec.SchemaRef) && spec.SampleRefs.Count == 0)
+            {
+                return (null, new Diagnostic(Severity.Error, ProjectDiagnosticCodes.NoMappingDocuments,
+                    $"The {side} of a mapping needs a schema (XSD) or at least one sample XML file. Upload one on the Project tab, then pick it here."));
+            }
+        }
         if (project.Mappings.Any(m => string.Equals(m.Definition.Id, definition.Id, StringComparison.Ordinal)))
         {
             return (null, new Diagnostic(Severity.Error, ProjectDiagnosticCodes.InvalidMappingId, $"The project already has a mapping with id '{definition.Id}'."));

@@ -1,0 +1,42 @@
+@using ZoatStudio.Core.Projects
+@inject WorkspaceState State
+
+@* Picks the schema and sample files of one side of a mapping from what the project holds. *@
+<fieldset class="doc-picker" data-picker="@Side">
+    <legend>@Title</legend>
+    @if (State.Project is { } project)
+    {
+        var files = ProjectFiles.Build(project);
+        var schemas = files.First(g => g.Title == "Schemas").Entries;
+        var samples = files.Where(g => g.Title.EndsWith("samples")).OrderBy(g => g.Title.StartsWith(Side, StringComparison.OrdinalIgnoreCase) ? 0 : 1).SelectMany(g => g.Entries).ToList();
+        <label>Schema (XSD)
+            <select data-field="@($"{Side}.schema")" value="@(SchemaRef ?? "")" @onchange="@(e => Changed(e.Value?.ToString(), SampleRefs))">
+                <option value="">(none)</option>
+                @foreach (var schema in schemas) { <option value="@schema.Path">@schema.Path</option> }
+            </select>
+        </label>
+        <div>Sample XML files
+            @foreach (var sample in samples)
+            {
+                var path = sample.Path;
+                <label class="check"><input type="checkbox" data-field="@($"{Side}.sample:{path}")" checked="@SampleRefs.Contains(path)"
+                                            @onchange="@(e => Toggle(path, (bool)e.Value!))" /> @path</label>
+            }
+            @if (samples.Count == 0 && schemas.Count == 0) { <span class="hint" data-hint="no-files">No files yet. Upload a schema or a sample above.</span> }
+        </div>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string Side { get; set; } = "source";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? SchemaRef { get; set; }
+    [Parameter] public IReadOnlyList<string> SampleRefs { get; set; } = [];
+    [Parameter] public EventCallback<DocumentChoice> OnChanged { get; set; }
+
+    private Task Changed(string? schema, IReadOnlyList<string> samples) =>
+        OnChanged.InvokeAsync(new DocumentChoice(string.IsNullOrEmpty(schema) ? null : schema, samples));
+
+    private Task Toggle(string path, bool on) =>
+        Changed(SchemaRef, [.. SampleRefs.Where(s => s != path), .. on ? new[] { path } : []]);
+}

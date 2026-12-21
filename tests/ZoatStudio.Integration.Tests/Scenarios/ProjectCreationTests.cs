@@ -214,6 +214,55 @@ public class ProjectCreationTests
             string.Join("; ", run.Diagnostics.Select(d => d.Code + " " + d.Message)));
     }
 
+    [Test]
+    public async Task TestSaveAsync_WhenAMappingIsNotSchemaValid_RefusesAndLeavesEveryFileUnchanged()
+    {
+        // Arrange
+        var store = Store();
+        var project = (await store.CreateAsync(Path.Combine(_root, "p"), "P", CancellationToken.None)).Project!;
+        var spec = new DocumentSpec("A", new Dictionary<string, string>(), null, ["samples/source/x.xml"]);
+        project = ProjectEditor.AddMapping(project, ProjectEditor.NewMapping("m1", "M", spec, spec)).Project!;
+        await store.SaveAsync(project, CancellationToken.None);
+        var files = Directory.GetFiles(project.Folder, "*", SearchOption.AllDirectories);
+        var before = files.ToDictionary(f => f, File.ReadAllText);
+        var broken = ProjectEditor.WithDefinition(project, "m1", project.Mappings.Single().Definition with
+        {
+            Rules = [new MappingRule("r", "B", RuleNode.Element, Value: new PathExpr(""))],   // an empty path is not allowed by the schema
+        });
+
+        // Act
+        var violations = store.CheckBeforeSave(broken);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveAsync(broken, CancellationToken.None));
+
+        // Assert
+        Assert.That(violations, Is.Not.Empty);
+        Assert.That(violations.First().Location?.File, Is.EqualTo("mappings/m1.mapping.json"));
+        Assert.That(error!.Message, Does.StartWith("Not saved"));
+        Assert.That(Directory.GetFiles(project.Folder, "*", SearchOption.AllDirectories).ToDictionary(f => f, File.ReadAllText), Is.EqualTo(before));
+    }
+
+    [Test]
+    public async Task TestSaveAsync_WhenAMappingIsOnlySemanticallyWrong_StillSavesAndReopens()
+    {
+        // Arrange: the source path does not exist, which the mapping validator reports but the schema allows.
+        var store = Store();
+        var project = (await store.CreateAsync(Path.Combine(_root, "p"), "P", CancellationToken.None)).Project!;
+        var spec = new DocumentSpec("A", new Dictionary<string, string>(), null, ["samples/source/x.xml"]);
+        project = ProjectEditor.AddMapping(project, ProjectEditor.NewMapping("m1", "M", spec, spec)).Project!;
+        project = ProjectEditor.WithDefinition(project, "m1", project.Mappings.Single().Definition with
+        {
+            Rules = [new MappingRule("r", "B", RuleNode.Element, Value: new PathExpr("does/not/exist"))],
+        });
+
+        // Act
+        await store.SaveAsync(project, CancellationToken.None);
+        var reopened = await store.OpenAsync(project.Folder, CancellationToken.None);
+
+        // Assert
+        Assert.That(reopened.Succeeded, Is.True);
+        Assert.That(reopened.Project!.Mappings.Single().Definition.Rules.Single().Value, Is.EqualTo(new PathExpr("does/not/exist")));
+    }
+
     [TestCase("1bad")]
     [TestCase("has space")]
     [TestCase("")]
@@ -221,7 +270,7 @@ public class ProjectCreationTests
     {
         // Arrange
         var project = (await Store().CreateAsync(Path.Combine(_root, "p"), "P", CancellationToken.None)).Project!;
-        var definition = ProjectEditor.NewMapping(id, "x", new DocumentSpec("A", new Dictionary<string, string>(), null, []), new DocumentSpec("B", new Dictionary<string, string>(), null, []));
+        var definition = ProjectEditor.NewMapping(id, "x", new DocumentSpec("A", new Dictionary<string, string>(), null, ["samples/source/x.xml"]), new DocumentSpec("B", new Dictionary<string, string>(), null, ["samples/source/x.xml"]));
 
         // Act
         var (added, problem) = ProjectEditor.AddMapping(project, definition);
@@ -231,12 +280,28 @@ public class ProjectCreationTests
         Assert.That(problem!.Code, Is.EqualTo("ZS2050"));
     }
 
+    [TestCase("", "B")]
+    [TestCase("A", " ")]
+    public async Task TestAddMapping_WhenARootIsMissing_ReportsZS2058(string sourceRoot, string targetRoot)
+    {
+        // Arrange
+        var project = (await Store().CreateAsync(Path.Combine(_root, "p"), "P", CancellationToken.None)).Project!;
+        var definition = ProjectEditor.NewMapping("m", "M", new DocumentSpec(sourceRoot, new Dictionary<string, string>(), null, ["samples/source/x.xml"]), new DocumentSpec(targetRoot, new Dictionary<string, string>(), null, ["samples/source/x.xml"]));
+
+        // Act
+        var (added, problem) = ProjectEditor.AddMapping(project, definition);
+
+        // Assert
+        Assert.That(added, Is.Null);
+        Assert.That(problem!.Code, Is.EqualTo("ZS2058"));
+    }
+
     [Test]
     public async Task TestAddMapping_WhenIdIsAlreadyUsed_ReportsZS2050()
     {
         // Arrange
         var project = (await Store().CreateAsync(Path.Combine(_root, "p"), "P", CancellationToken.None)).Project!;
-        var spec = new DocumentSpec("A", new Dictionary<string, string>(), null, []);
+        var spec = new DocumentSpec("A", new Dictionary<string, string>(), null, ["samples/source/x.xml"]);
         var (first, _) = ProjectEditor.AddMapping(project, ProjectEditor.NewMapping("m", "M", spec, spec));
 
         // Act

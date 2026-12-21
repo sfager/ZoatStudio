@@ -1,0 +1,23 @@
+@using ZoatStudio.Core.Schema
+@implements IDisposable
+@inject MappingWorkspace Workspace
+
+@if (Workspace.Source is { } model)
+{
+    <ul class="tree source-tree">
+        <SourceTreeNode Node="model.Root" Open="@(Count(model.Root) <= LazyAbove)" />
+    </ul>
+}
+
+@code {
+    protected override void OnInitialized() => Workspace.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Workspace.Changed -= OnChanged;
+
+    /// <summary>Trees with more nodes than this start collapsed and render children only when opened.</summary>
+    public const int LazyAbove = 1000;
+
+    private static int Count(SchemaNode node) => 1 + node.Children.Sum(Count);
+}

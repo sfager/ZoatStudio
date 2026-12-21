@@ -31,3 +31,27 @@ ul.tree { padding-left: 0; }
 .diagnostic-row.Warning td:first-child { color: #8a5a00; font-weight: 600; }
 .explorer .selected { background: #e6f0fa; }
 .explorer-drawer { top: 48px !important; height: calc(100vh - 48px) !important; }
+
+/* Mapping workspace (M4b) */
+.mapping-head { display: flex; gap: 1rem; align-items: center; margin-bottom: .75rem; flex-wrap: wrap; }
+.mapping-head .hint, .hint { color: #627d98; font-size: .85rem; }
+.mapping-columns { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 1rem; align-items: start; }
+.mapping-columns .panel { overflow: auto; max-height: calc(100vh - 360px); }
+.node.source-node { cursor: grab; }
+.node.selected, .rule-chip.selected { background: #e6f0fa; outline: 1px solid #5b9bd5; }
+.node.target-node.unmapped { color: #627d98; }
+.node.target-node.orphan { color: #b30000; }
+.node .twisty { display: inline-block; width: 1.1rem; border: 0; background: none; cursor: pointer; padding: 0; }
+.rule-chip { margin-left: .5rem; border: 1px solid #bcccdc; border-radius: 10px; background: #fff; font-size: .8rem; padding: 0 .5rem; cursor: pointer; }
+.rule-chip.suggested { border-style: dashed; }
+.rule-chip.rejected { text-decoration: line-through; color: #829ab1; }
+.badge { font-size: .7rem; text-transform: uppercase; color: #486581; margin-right: .25rem; }
+.confidence { color: #2f6f4f; margin-left: .35rem; }
+.add-rule { margin-left: .5rem; font-size: .75rem; }
+.inspector label { display: block; margin: .4rem 0; font-size: .85rem; }
+.inspector input[type=text], .inspector textarea, .inspector select { width: 100%; box-sizing: border-box; }
+.value-editor .nested { margin: .3rem 0 .3rem .75rem; padding-left: .5rem; border-left: 2px solid #d9e2ec; }
+.declarations .decl { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: .25rem; margin: .25rem 0; }
+.two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.doc-picker { border: 1px solid #d9e2ec; border-radius: 6px; margin: .25rem 0; }
+.doc-picker .check { display: block; font-size: .85rem; }

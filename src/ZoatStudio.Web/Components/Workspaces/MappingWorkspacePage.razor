@@ -1,0 +1,73 @@
+@page "/mapping"
+@implements IDisposable
+@inject MappingWorkspace Workspace
+
+<PageTitle>Mapping - Zoat Studio</PageTitle>
+
+@if (Workspace.State.Project is null)
+{
+    <MudText data-empty="no-project">Open a project on the Project tab first.</MudText>
+}
+else if (Workspace.State.CurrentMapping is null)
+{
+    <MudText data-empty="no-mapping">This project has no mapping yet. Add one on the Project tab.</MudText>
+}
+else
+{
+    <div class="mapping-head">
+        <label>Mapping
+            <select data-field="mapping-select" value="@Workspace.State.CurrentMapping.Definition.Id" @onchange="@(e => Workspace.State.SelectMapping(e.Value?.ToString() ?? ""))">
+                @foreach (var mapping in Workspace.State.Project.Mappings)
+                {
+                    <option value="@mapping.Definition.Id">@mapping.Definition.Name (@mapping.Definition.Id)</option>
+                }
+            </select>
+        </label>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => Workspace.MapSelected())"
+                   Disabled="@(Workspace.SelectedSource is null || Workspace.SelectedTarget is null)" data-action="map-selected">
+            Map selected source to selected target
+        </MudButton>
+        <span class="hint">Drag a source node onto a target node, or select one on each side and press the button.</span>
+    </div>
+    <details class="declarations" data-documents open="@(Workspace.Source is null || Workspace.Target is null)">
+        <summary>Documents of this mapping (schema and samples)</summary>
+        <div class="two-up">
+            <DocumentPicker Side="source" Title="Source" SchemaRef="@Workspace.Definition!.Source.SchemaRef" SampleRefs="@Workspace.Definition.Source.SampleRefs"
+                            OnChanged="@(c => Workspace.SetDocumentsAsync(true, c, CancellationToken.None))" />
+            <DocumentPicker Side="target" Title="Target" SchemaRef="@Workspace.Definition.Target.SchemaRef" SampleRefs="@Workspace.Definition.Target.SampleRefs"
+                            OnChanged="@(c => Workspace.SetDocumentsAsync(false, c, CancellationToken.None))" />
+        </div>
+    </details>
+    @if (Workspace.IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (Workspace.Source is null || Workspace.Target is null)
+    {
+        <MudText data-empty="no-models">The documents of this mapping could not be read; pick a schema or sample for each side above, and see the diagnostics below.</MudText>
+    }
+    else
+    {
+        <div class="mapping-columns">
+            <section class="panel"><h2>Source</h2><SourceTree /></section>
+            <section class="panel"><h2>Target rules</h2><RuleTreeView /></section>
+            <section class="panel"><h2>Inspector</h2><RuleInspector /><DeclarationsPanel /></section>
+        </div>
+    }
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Workspace.Changed += OnChanged;
+        await Workspace.EnsureModelsAsync(CancellationToken.None);
+    }
+
+    private void OnChanged() => InvokeAsync(async () =>
+    {
+        await Workspace.EnsureModelsAsync(CancellationToken.None);
+        StateHasChanged();
+    });
+
+    public void Dispose() => Workspace.Changed -= OnChanged;
+}
