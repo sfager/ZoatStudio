@@ -18,7 +18,34 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
 
     public ZoatStudioProject? Project { get; private set; }
     public bool IsDirty { get; private set; }
-    public IReadOnlyList<Diagnostic> Diagnostics { get; private set; } = [];
+    private IReadOnlyList<Diagnostic> _action = [], _validation = [], _all = [];
+
+    /// <summary>
+    /// What the diagnostics panel shows: the result of the last action (open, save, generate, a refused edit) followed by what the
+    /// background validation of the open mapping found. The two are kept apart so that validating after an edit does not wipe
+    /// the message of the action.
+    /// </summary>
+    public IReadOnlyList<Diagnostic> Diagnostics
+    {
+        get => _all;
+        private set
+        {
+            _action = value;
+            _all = [.. _action, .. _validation];
+        }
+    }
+
+    /// <summary>Replaces the background validation results. Nothing changes (and nobody is told) when they are the same as before.</summary>
+    public void SetValidation(IReadOnlyList<Diagnostic> diagnostics)
+    {
+        if (_validation.SequenceEqual(diagnostics))
+        {
+            return;
+        }
+        _validation = diagnostics;
+        _all = [.. _action, .. _validation];
+        Raise();
+    }
     public IReadOnlyList<string> TestOutput { get; private set; } = [];
 
     /// <summary>The mapping and rule a diagnostic pointed to, for the mapping workspace to show.</summary>
@@ -64,6 +91,7 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
             FilesVersion++;
             IsDirty = false;
             SelectedMappingId = SelectedRuleId = SelectedFile = null;
+            _validation = [];
             TestOutput = [];
             recent.Add(project.Folder);
         }
@@ -227,6 +255,10 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
         TestOutput = lines;
         return all;
     }, cancellationToken, clearOutput: false);
+
+    /// <summary>Runs a long operation with the Busy label, Cancel and the diagnostics it returns. Does nothing while another one runs.</summary>
+    public Task RunOperationAsync(string name, Func<CancellationToken, Task<List<Diagnostic>>> work, CancellationToken cancellationToken) =>
+        RunAsync(name, work, cancellationToken, clearOutput: false);
 
     private async Task RunAsync(string name, Func<CancellationToken, Task<List<Diagnostic>>> work, CancellationToken cancellationToken, bool clearOutput)
     {

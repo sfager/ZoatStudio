@@ -69,6 +69,14 @@ else
         </fieldset>
     }
 
+    <div class="review-bar" data-review>
+        <span class="badge @rule.Status.ToString().ToLowerInvariant()" data-status>@rule.Status.ToString().ToLowerInvariant()</span>
+        @if (rule.Confidence is { } score) { <span class="confidence" data-confidence>confidence @score.ToString("0.00")</span> }
+        @if (rule.Status != RuleStatus.Approved) { <button type="button" data-action="approve" @onclick="@(() => Workspace.SetStatus(rule.Id, RuleStatus.Approved))">Approve</button> }
+        @if (rule.Status != RuleStatus.Rejected) { <button type="button" data-action="reject" @onclick="@(() => Workspace.SetStatus(rule.Id, RuleStatus.Rejected))">Reject</button> }
+        @if (rule.Status != RuleStatus.Suggested && rule.Origin == RuleOrigin.Ai) { <button type="button" data-action="reopen" @onclick="@(() => Workspace.SetStatus(rule.Id, RuleStatus.Suggested))">Back to suggested</button> }
+    </div>
+    @if (rule.Rationale is { Length: > 0 } why) { <p class="hint" data-rationale>@why</p> }
     <label>Emit only when (XPath) <input type="text" data-field="emitWhen" value="@rule.EmitWhen" @onchange="@(e => Edit(rule, r => r with { EmitWhen = Optional(e) }))" /></label>
     <label>Notes <textarea data-field="notes" @onchange="@(e => Edit(rule, r => r with { Notes = Optional(e) }))">@rule.Notes</textarea></label>
     <button type="button" class="danger" data-action="delete-rule" @onclick="@(() => Workspace.Remove(rule.Id))">Delete rule</button>

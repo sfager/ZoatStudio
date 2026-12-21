@@ -49,6 +49,7 @@
     {
         { File: { } file, RuleId: { } rule } => $"{file} · rule {rule}",
         { File: { } file } => file,
+        { RuleId: { } rule } => $"rule {rule}",
         _ => "",
     };
 

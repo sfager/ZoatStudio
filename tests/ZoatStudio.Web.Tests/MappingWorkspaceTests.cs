@@ -20,6 +20,7 @@ public class MappingWorkspaceTests
     private static async Task<IRenderedComponent<MainLayout>> EmptyMapping(WebTestHost host, string folder = "p")
     {
         var state = host.State;
+        Workspace(host).ValidationDelay = TimeSpan.FromMilliseconds(20);
         await state.CreateAsync(host.NewFolder(folder), "Customer integration", CancellationToken.None);
         await state.AddFileAsync(ProjectFileKind.Schema, "customer.xsd", Fixtures.Read("projects", "customer-integration", "schemas", "customer.xsd"), false, CancellationToken.None);
         await state.AddFileAsync(ProjectFileKind.Schema, "person.xsd", Fixtures.Read("projects", "customer-integration", "schemas", "person.xsd"), false, CancellationToken.None);
@@ -28,6 +29,8 @@ public class MappingWorkspaceTests
             new DocumentSpec("Person", new Dictionary<string, string>(), "schemas/person.xsd", []));
         var layout = host.RenderInLayout<MappingWorkspacePage>();
         layout.WaitForState(() => layout.FindAll("[data-source]").Count > 0 && layout.FindAll("[data-target]").Count > 0 && !host.Context.Services.GetRequiredService<ZoatStudio.Web.Services.MappingWorkspace>().IsLoading, Wait);
+        // The first background validation re-renders the page; let it finish so it cannot land between a test's Find and Click.
+        UntilTrue(() => Workspace(host).ValidationRuns >= 1);
         WebTestHost.Settle(layout);
         return layout;
     }
@@ -48,27 +51,28 @@ public class MappingWorkspaceTests
 
     private static void Drag(IRenderedComponent<MainLayout> layout, string sourcePath, string targetPath)
     {
-        Source(layout, sourcePath).DragStart(new DragEventArgs());
-        Target(layout, targetPath).DragOver(new DragEventArgs());
-        Target(layout, targetPath).Drop(new DragEventArgs());
+        // Each step finds its element and acts in one go on the renderer's thread, so a queued refresh cannot swap the element out.
+        layout.InvokeAsync(() => Source(layout, sourcePath).DragStart(new DragEventArgs())).GetAwaiter().GetResult();
+        layout.InvokeAsync(() => Target(layout, targetPath).DragOver(new DragEventArgs())).GetAwaiter().GetResult();
+        layout.InvokeAsync(() => Target(layout, targetPath).Drop(new DragEventArgs())).GetAwaiter().GetResult();
         WebTestHost.Settle(layout);
     }
 
     private static void Pick(IRenderedComponent<MainLayout> layout, string field, string value)
     {
-        layout.Find($"[data-field='{field}']").Change(value);
+        layout.InvokeAsync(() => layout.Find($"[data-field='{field}']").Change(value)).GetAwaiter().GetResult();
         WebTestHost.Settle(layout);
     }
 
     private static void Click(IRenderedComponent<MainLayout> layout, string action)
     {
-        layout.Find($"[data-action='{action}']").Click();
+        layout.InvokeAsync(() => layout.Find($"[data-action='{action}']").Click()).GetAwaiter().GetResult();
         WebTestHost.Settle(layout);
     }
 
     private static void SelectRule(IRenderedComponent<MainLayout> layout, string id)
     {
-        layout.Find($"[data-rule='{id}']").Click();
+        layout.InvokeAsync(() => layout.Find($"[data-rule='{id}']").Click()).GetAwaiter().GetResult();
         WebTestHost.Settle(layout);
     }
 
@@ -163,7 +167,9 @@ public class MappingWorkspaceTests
         var layout = await EmptyMapping(host);
 
         // Act
-        Target(layout, "/Person/FullName").QuerySelector("[data-add-rule]")!.Click();
+        // Find and click on the renderer's own thread, so a queued refresh cannot replace the button in between.
+        await layout.InvokeAsync(() => Target(layout, "/Person/FullName").QuerySelector("[data-add-rule]")!.Click());
+        WebTestHost.Settle(layout);
 
         // Assert
         Assert.That(Rule(host, "r-person-fullname").Value, Is.EqualTo(new ConstExpr("")));
@@ -602,5 +608,494 @@ public class MappingWorkspaceTests
         Assert.That(host.State.IsDirty, Is.True);
         Assert.That(await File.ReadAllTextAsync(file), Is.EqualTo(before));
         Assert.That(layout.Find("section.diagnostics").TextContent, Does.Contain("Nothing was saved"));
+    }
+
+    // ---- approve and reject ----------------------------------------------------------------------------------
+
+    /// <summary>The Customer to Person fixture: r-city is suggested by the AI with confidence 0.88.</summary>
+    private static async Task<IRenderedComponent<MainLayout>> WithSuggestion(WebTestHost host, double? confidence = null, TimeSpan? validationDelay = null)
+    {
+        Workspace(host).ValidationDelay = validationDelay ?? TimeSpan.FromMilliseconds(20);
+        await host.State.OpenAsync(host.CopyProject(), CancellationToken.None);
+        host.State.SelectMapping("customer-to-person");
+        if (confidence is { } c)
+        {
+            var definition = Definition(host);
+            host.State.ReplaceDefinition(definition.Id, RuleReviewTestHelper.WithConfidence(definition, "r-city", c));
+        }
+        var layout = host.RenderInLayout<MappingWorkspacePage>();
+        layout.WaitForState(() => layout.FindAll("[data-rule='r-city']").Count == 1 && !host.Context.Services.GetRequiredService<ZoatStudio.Web.Services.MappingWorkspace>().IsLoading, Wait);
+        UntilTrue(() => Workspace(host).ValidationRuns >= 1);
+        WebTestHost.Settle(layout);
+        return layout;
+    }
+
+    private static void ClickAction(IRenderedComponent<MainLayout> layout, string action) => Click(layout, action);
+
+    [Test]
+    public async Task TestApprove_WhenTheRowButtonIsPressed_TheRuleIsApprovedItsBadgeChangesAndTheDocumentIsDirty()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await WithSuggestion(host);
+        var before = layout.Find("[data-rule='r-city']").TextContent;
+        Assert.That(host.State.IsDirty, Is.False);
+
+        // Act
+        ClickAction(layout, "approve:r-city");
+
+        // Assert
+        Assert.That(before, Does.Contain("suggested").And.Contain("0.88"));
+        Assert.That(Rule(host, "r-city").Status, Is.EqualTo(RuleStatus.Approved));
+        Assert.That(layout.Find("[data-rule='r-city']").TextContent, Does.Contain("approved").And.Contain("0.88"));
+        Assert.That(layout.FindAll("[data-action='approve:r-city']"), Is.Empty, "an approved rule has no approve button");
+        Assert.That(layout.FindAll("[data-action='reject:r-city']"), Has.Count.EqualTo(1));
+        Assert.That(host.State.IsDirty, Is.True);
+    }
+
+    [Test]
+    public async Task TestReject_WhenTheInspectorButtonIsPressed_TheRuleIsRejectedAndCanBeReopenedAsSuggested()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await WithSuggestion(host);
+        SelectRule(layout, "r-city");
+        Assert.That(layout.Find("[data-review] [data-status]").TextContent, Is.EqualTo("suggested"));
+        Assert.That(layout.Find("[data-rationale]").TextContent, Does.Contain("same data"));
+
+        // Act
+        Click(layout, "reject");
+        var rejected = (Rule(host, "r-city").Status, layout.Find("[data-review] [data-status]").TextContent, layout.FindAll("[data-review] [data-action='reject']").Count);
+        Click(layout, "reopen");
+
+        // Assert
+        Assert.That(rejected, Is.EqualTo((RuleStatus.Rejected, "rejected", 0)));
+        Assert.That(Rule(host, "r-city").Status, Is.EqualTo(RuleStatus.Suggested));
+        Assert.That(Rule(host, "r-city").Origin, Is.EqualTo(RuleOrigin.Ai));
+    }
+
+    [Test]
+    public async Task TestApproveAll_WhenNothingReachesTheThreshold_IsDisabled()
+    {
+        // Arrange / Act
+        await using var host = new WebTestHost();
+        var layout = await WithSuggestion(host);
+
+        // Assert: r-city is at 0.88
+        Assert.That(layout.Find("[data-action='approve-all']").HasAttribute("disabled"), Is.True);
+        Assert.That(layout.Find("[data-action='approve-all']").TextContent, Does.Contain("(0)"));
+    }
+
+    [Test]
+    public async Task TestApproveAll_WhenASuggestionIsAtTheThreshold_ApprovesItAndLeavesTheRestAlone()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await WithSuggestion(host, confidence: 0.9);
+        Assert.That(layout.Find("[data-action='approve-all']").TextContent, Does.Contain("(1)"));
+        var approvedBefore = ZoatStudio.Mapping.RuleIds.All(Definition(host).Rules).Where(r => r.Status == RuleStatus.Approved).Select(r => r.Id).ToList();
+
+        // Act
+        Click(layout, "approve-all");
+
+        // Assert
+        Assert.That(Rule(host, "r-city").Status, Is.EqualTo(RuleStatus.Approved));
+        Assert.That(ZoatStudio.Mapping.RuleIds.All(Definition(host).Rules).Where(r => r.Status == RuleStatus.Approved).Select(r => r.Id), Is.EquivalentTo([.. approvedBefore, "r-city"]));
+        Assert.That(layout.Find("[data-action='approve-all']").HasAttribute("disabled"), Is.True);
+    }
+
+    [Test]
+    public async Task TestApproveAll_WhenARuleWasRejected_ItStaysRejected()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await WithSuggestion(host, confidence: 0.99);
+        ClickAction(layout, "reject:r-city");
+
+        // Act
+        var enabled = !layout.Find("[data-action='approve-all']").HasAttribute("disabled");
+
+        // Assert
+        Assert.That(enabled, Is.False);
+        Assert.That(Rule(host, "r-city").Status, Is.EqualTo(RuleStatus.Rejected));
+    }
+
+    [Test]
+    public async Task TestReview_WhenSavedAndReopened_KeepsTheStatuses()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await WithSuggestion(host);
+        ClickAction(layout, "reject:r-city");
+
+        // Act
+        await host.State.SaveAsync(CancellationToken.None);
+        await using var second = new WebTestHost();
+        await second.State.OpenAsync(host.State.Project!.Folder, CancellationToken.None);
+
+        // Assert
+        Assert.That(ZoatStudio.Mapping.RuleIds.All(second.State.Project!.Mappings.Single().Definition.Rules).Single(r => r.Id == "r-city").Status, Is.EqualTo(RuleStatus.Rejected));
+    }
+
+    // ---- filters -----------------------------------------------------------------------------------------------
+
+    private static IEnumerable<string?> VisibleTargets(IRenderedComponent<MainLayout> layout) =>
+        layout.FindAll("[data-target]").Select(t => t.GetAttribute("data-target"));
+
+    private static void Filter(IRenderedComponent<MainLayout> layout, string name)
+    {
+        layout.InvokeAsync(() => layout.Find($"[data-filter='{name}']").Click()).GetAwaiter().GetResult();
+        WebTestHost.Settle(layout);
+    }
+
+    [Test]
+    public async Task TestFilter_WhenUnmappedIsChosen_ShowsTheNodesWithoutRulesAndTheirAncestorsAndAllRestoresTheTree()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await EmptyMapping(host);
+        Drag(layout, "/Customer/FirstName", "/Person/FullName");
+        var all = VisibleTargets(layout).ToList();
+
+        // Act
+        Filter(layout, "unmapped");
+        var unmapped = VisibleTargets(layout).ToList();
+        var count = layout.Find("[data-filter='unmapped'] [data-count]").TextContent;
+        Filter(layout, "all");
+
+        // Assert: FullName now has a rule, Location and its two children do not; Person stays as the way down.
+        Assert.That(unmapped, Is.EqualTo(new[] { "/Person/Location", "/Person/Location/StreetAddress", "/Person/Location/CityName" }.Prepend("/Person")));
+        Assert.That(count, Is.EqualTo("3"));
+        Assert.That(VisibleTargets(layout), Is.EqualTo(all));
+    }
+
+    [Test]
+    public async Task TestFilter_WhenSuggestedIsChosen_ShowsOnlyTheSuggestedRuleAndFollowsAnApproval()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await WithSuggestion(host);
+
+        // Act
+        Filter(layout, "suggested");
+        var before = VisibleTargets(layout).ToList();
+        ClickAction(layout, "approve:r-city");
+        var afterApproval = layout.FindAll("[data-target]").ToList();
+        var message = layout.FindAll("[data-empty='no-matches']").Count;
+
+        // Assert
+        Assert.That(before.Last(), Is.EqualTo("/Person/Location/CityName"));
+        Assert.That(before, Does.Not.Contain("/Person/FullName"));
+        Assert.That(afterApproval, Is.Empty, "the approved rule no longer matches");
+        Assert.That(message, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestFilter_WhenWithDiagnosticsIsChosen_ShowsTheRuleTheValidatorReportsOn()
+    {
+        // Arrange: break the path of r-street, so the validator reports it, and leave the other rules valid.
+        await using var host = new WebTestHost();
+        var layout = await WithSuggestion(host);
+        Filter(layout, "withdiagnostics");
+        var cleanCount = layout.FindAll("[data-target]").Count;
+        host.State.ReplaceDefinition("customer-to-person", Definition(host) with
+        {
+            Rules = [.. Definition(host).Rules.Select(Break)],
+        });
+        WebTestHost.Settle(layout);
+
+        // Act
+        var shown = VisibleTargets(layout).ToList();
+
+        // Assert
+        Assert.That(cleanCount, Is.EqualTo(0));
+        Assert.That(shown, Does.Contain("/Person/Location/StreetAddress"));
+        Assert.That(shown, Does.Not.Contain("/Person/FullName"));
+        Assert.That(layout.Find("[data-filter='withdiagnostics'] [data-count]").TextContent, Is.EqualTo("1"));
+
+        static MappingRule Break(MappingRule rule) =>
+            rule.Id == "r-street" ? rule with { Value = new PathExpr("NoSuchElement") }
+            : rule with { Children = rule.Children?.Select(Break).ToList() };
+    }
+
+    // ---- background validation -------------------------------------------------------------------------------
+
+    private static ZoatStudio.Web.Services.MappingWorkspace Workspace(WebTestHost host) =>
+        host.Context.Services.GetRequiredService<ZoatStudio.Web.Services.MappingWorkspace>();
+
+    private static async Task<IRenderedComponent<MainLayout>> WithValidationDelay(WebTestHost host, TimeSpan delay)
+    {
+        return await WithSuggestion(host, validationDelay: delay);
+    }
+
+    /// <summary>Polls, because a background run that finds nothing new causes no render for WaitForState to react to.</summary>
+    private static void UntilTrue(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!condition() && DateTime.UtcNow < deadline) { Thread.Sleep(20); }
+        Assert.That(condition(), Is.True, "the condition did not become true within 10 s");
+    }
+
+    private static int DiagnosticRows(IRenderedComponent<MainLayout> layout) => layout.FindAll("section.diagnostics tr.diagnostic-row").Count;
+
+    [Test]
+    public async Task TestValidation_WhenARulePathIsBroken_TheDiagnosticAppearsOnItsOwnClickSelectsTheRuleAndFixingItClearsIt()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await WithValidationDelay(host, TimeSpan.FromMilliseconds(50));
+        UntilTrue(() => Workspace(host).ValidationRuns >= 1);
+        Assert.That(DiagnosticRows(layout), Is.EqualTo(0), "the fixture is valid");
+        SelectRule(layout, "r-street");
+
+        // Act
+        Pick(layout, "value.path", "NoSuchElement");
+        layout.WaitForState(() => DiagnosticRows(layout) > 0, Wait);
+        var shown = layout.Find("section.diagnostics").TextContent;
+        SelectRule(layout, "r-fullname");
+        layout.Find("section.diagnostics tr.diagnostic-row").Click();
+        WebTestHost.Settle(layout);
+        var selected = layout.Find("[data-rule-id]").TextContent;
+        Pick(layout, "value.path", "Street");
+        layout.WaitForState(() => DiagnosticRows(layout) == 0, Wait);
+
+        // Assert
+        Assert.That(shown, Does.Contain("r-street"));
+        Assert.That(selected, Is.EqualTo("r-street"), "clicking the diagnostic selected the rule it is about");
+        Assert.That(DiagnosticRows(layout), Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task TestValidation_WhenEditsComeInABurst_WaitsForThePauseAndValidatesOnce()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await WithValidationDelay(host, TimeSpan.FromMilliseconds(400));
+        UntilTrue(() => Workspace(host).ValidationRuns >= 1);
+        var runsBefore = Workspace(host).ValidationRuns;
+
+        // Act: three edits in a row, the last one leaves a broken path.
+        Workspace(host).Update("r-street", r => r with { Notes = "a" });
+        Workspace(host).Update("r-street", r => r with { Notes = "b" });
+        Workspace(host).Update("r-street", r => r with { Value = new PathExpr("NoSuchElement") });
+        var immediately = DiagnosticRows(layout);
+        layout.WaitForState(() => DiagnosticRows(layout) > 0, Wait);
+        Thread.Sleep(600);
+
+        // Assert
+        Assert.That(immediately, Is.EqualTo(0), "nothing is validated until the edits pause");
+        Assert.That(Workspace(host).ValidationRuns - runsBefore, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestValidation_WhenAnActionReportedSomethingAndAnEditFollows_BothAreShown()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var layout = await WithValidationDelay(host, TimeSpan.FromMilliseconds(50));
+        UntilTrue(() => Workspace(host).ValidationRuns >= 1);
+        host.State.Report([new ZoatStudio.Core.Diagnostics.Diagnostic(ZoatStudio.Core.Diagnostics.Severity.Warning, "ZS9999", "from an action")]);
+
+        // Act
+        Workspace(host).Update("r-street", r => r with { Value = new PathExpr("NoSuchElement") });
+        layout.WaitForState(() => DiagnosticRows(layout) >= 2, Wait);
+
+        // Assert
+        var text = layout.Find("section.diagnostics").TextContent;
+        Assert.That(text, Does.Contain("from an action").And.Contain("r-street"));
+    }
+
+    // ---- Analyze with AI -------------------------------------------------------------------------------------
+
+    private static void PressAnalyze(IRenderedComponent<MainLayout> layout) =>
+        layout.InvokeAsync(() => layout.Find("button[data-command='analyze']").Click()).GetAwaiter().GetResult();
+
+    private static void WaitUntilIdle(WebTestHost host) => UntilTrue(() => host.State.Busy is null);
+
+    [Test]
+    public async Task TestAnalyze_WhenTheModelAnswers_StoresSuggestedRulesUnsavedAndShowsASummary()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var fake = FakeChatClient.FromFixtures("customer-to-person.valid.json");
+        host.UseAiClient(fake);
+        var layout = await EmptyMapping(host);
+
+        // Act
+        PressAnalyze(layout);
+        UntilTrue(() => Workspace(host).AiSummary is not null && host.State.Busy is null);
+        layout.WaitForState(() => layout.FindAll("[data-ai-summary]").Count == 1 && layout.FindAll("[data-busy]").Count == 0, Wait);
+        WebTestHost.Settle(layout);
+
+        // Assert
+        var suggested = ZoatStudio.Mapping.RuleIds.All(Definition(host).Rules).Where(r => r.Status == RuleStatus.Suggested && r.Origin == RuleOrigin.Ai).ToList();
+        Assert.That(fake.Requests, Has.Count.EqualTo(1));
+        Assert.That(suggested, Is.Not.Empty);
+        Assert.That(suggested.All(r => r.Confidence is not null), Is.True);
+        Assert.That(host.State.IsDirty, Is.True, "suggestions are an edit; they reach disk only when saved");
+        Assert.That(layout.Find("[data-ai-summary]").TextContent, Does.Contain($"{suggested.Count} suggested rule(s)"));
+        Assert.That(layout.Find("[data-filter='suggested'] [data-count]").TextContent, Is.EqualTo(suggested.Count.ToString()), "the Suggested filter counts them");
+        Assert.That(layout.FindAll("[data-busy]"), Is.Empty);
+    }
+
+    [Test]
+    public async Task TestAnalyze_WhenSharingIsOffOrOn_SampleValuesReachTheModelOnlyWhenShared()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var unshared = FakeChatClient.FromFixtures("customer-to-person.valid.json");
+        host.UseAiClient(unshared);
+        var layout = await WithSuggestion(host);
+        layout.Find("[data-field='ai.share']").Change(false);
+        WebTestHost.Settle(layout);
+
+        // Act
+        PressAnalyze(layout);
+        UntilTrue(() => Workspace(host).AiSummary is not null && host.State.Busy is null);
+        var sent = string.Join("\n", unshared.Requests.SelectMany(r => r).Select(m => m.Text));
+
+        // Assert
+        Assert.That(sent, Does.Not.Contain("Greenville").And.Not.Contain("John"));
+    }
+
+    [Test]
+    public async Task TestAnalyze_WhenSharingIsOn_SampleValuesAreSentAndApprovedRulesSurvive()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var shared = FakeChatClient.FromFixtures("customer-to-person.valid.json");
+        host.UseAiClient(shared);
+        var layout = await WithSuggestion(host);
+        var approvedBefore = ZoatStudio.Mapping.RuleIds.All(Definition(host).Rules).Where(r => r.Status == RuleStatus.Approved).Select(r => (r.Id, Json(r.Value))).ToList();
+
+        // Act
+        PressAnalyze(layout);
+        UntilTrue(() => Workspace(host).AiSummary is not null && host.State.Busy is null);
+        var sent = string.Join("\n", shared.Requests.SelectMany(r => r).Select(m => m.Text));
+
+        // Assert
+        Assert.That(sent, Does.Contain("Greenville"));
+        var approvedAfter = ZoatStudio.Mapping.RuleIds.All(Definition(host).Rules).Where(r => r.Status == RuleStatus.Approved).Select(r => (r.Id, Json(r.Value))).ToList();
+        Assert.That(approvedAfter, Is.SupersetOf(approvedBefore));
+    }
+
+    [Test]
+    public async Task TestAnalyze_WhileTheModelWorks_ShowsProgressAndCancelStopsItWithoutChangingTheMapping()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var gate = new GateChatClient("{}");
+        host.UseAiClient(gate);
+        var layout = await EmptyMapping(host);
+        var before = Definition(host);
+
+        // Act
+        PressAnalyze(layout);
+        await gate.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        WebTestHost.Settle(layout);
+        var busyText = layout.Find("[data-busy]").TextContent;
+        var analyzeDisabled = layout.Find("button[data-command='analyze']").HasAttribute("disabled");
+        layout.Find("button[data-command='cancel']").Click();
+        WaitUntilIdle(host);
+        WebTestHost.Settle(layout);
+
+        // Assert
+        Assert.That(busyText, Does.Contain("Analyzing with AI"));
+        Assert.That(analyzeDisabled, Is.True);
+        Assert.That(Definition(host), Is.SameAs(before));
+        Assert.That(layout.Find("section.diagnostics").TextContent, Does.Contain("ZS2051"));
+        Assert.That(layout.FindAll("[data-busy]"), Is.Empty);
+    }
+
+    [Test]
+    public async Task TestAnalyze_WhenTheMappingIsEditedWhileTheModelWorks_TheSuggestionsAreDiscardedWithZS2060()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var gate = new GateChatClient(Fixtures.Read("ai", "customer-to-person.valid.json"));
+        host.UseAiClient(gate);
+        var layout = await EmptyMapping(host);
+
+        // Act
+        PressAnalyze(layout);
+        await gate.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        Workspace(host).Update("r-root", r => r with { Notes = "my edit" });
+        gate.Release();
+        WaitUntilIdle(host);
+        WebTestHost.Settle(layout);
+
+        // Assert
+        Assert.That(Rule(host, "r-root").Notes, Is.EqualTo("my edit"));
+        Assert.That(Definition(host).Rules.Single().Children ?? [], Is.Empty, "nothing from the model was applied");
+        Assert.That(layout.Find("section.diagnostics").TextContent, Does.Contain("ZS2060"));
+    }
+
+    [Test]
+    public async Task TestAnalyze_WhenTheClientCannotBeCreated_ShowsZS5021AndSendsNothing()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        host.UseAiClientFailure("No API key: set the environment variable ZOATSTUDIO_OPENAI_KEY.");
+        var layout = await EmptyMapping(host);
+        var before = Definition(host);
+
+        // Act
+        PressAnalyze(layout);
+        WaitUntilIdle(host);
+        WebTestHost.Settle(layout);
+
+        // Assert
+        Assert.That(layout.Find("section.diagnostics").TextContent, Does.Contain("ZS5021").And.Contain("ZOATSTUDIO_OPENAI_KEY"));
+        Assert.That(Definition(host), Is.SameAs(before));
+    }
+
+    [Test]
+    public async Task TestAnalyze_WhenTheProfileIsRemote_WarnsWhereTheDataGoesAndLocalOllamaDoesNot()
+    {
+        // Arrange: settings.json makes the OpenAI profile the default.
+        await using var host = new WebTestHost();
+        File.WriteAllText(host.SettingsFile, "{ \"ai\": { \"defaultProfile\": \"openai\" } }");
+        host.UseAiClient(FakeChatClient.FromFixtures("customer-to-person.valid.json"));
+        var remote = await EmptyMapping(host);
+        var remoteWarning = remote.FindAll("[data-hint='ai-remote']").Select(e => e.TextContent).ToList();
+        var target = remote.Find("[data-ai-target]").TextContent;
+
+        await using var local = new WebTestHost();
+        local.UseAiClient(FakeChatClient.FromFixtures("customer-to-person.valid.json"));
+        var localLayout = await EmptyMapping(local);
+
+        // Assert
+        Assert.That(target, Does.Contain("openai"));
+        Assert.That(remoteWarning, Has.Count.EqualTo(1));
+        Assert.That(remoteWarning[0], Does.Contain("outside this computer").And.Contain("sample values"));
+        Assert.That(localLayout.FindAll("[data-hint='ai-remote']"), Is.Empty);
+    }
+
+    [Test]
+    public async Task TestAnalyze_WhenNoMappingIsLoaded_TheButtonIsDisabled()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        host.UseAiClient(FakeChatClient.FromFixtures("customer-to-person.valid.json"));
+
+        // Act
+        var layout = host.RenderInLayout<MappingWorkspacePage>();
+
+        // Assert
+        Assert.That(layout.Find("button[data-command='analyze']").HasAttribute("disabled"), Is.True);
+    }
+}
+
+/// <summary>Test-only helper to set a confidence on a rule in a definition.</summary>
+internal static class RuleReviewTestHelper
+{
+    public static MappingDefinition WithConfidence(MappingDefinition definition, string ruleId, double confidence)
+    {
+        MappingRule Visit(MappingRule rule)
+        {
+            var updated = rule.Id == ruleId ? rule with { Confidence = confidence } : rule;
+            return updated.Children is { } children ? updated with { Children = [.. children.Select(Visit)] } : updated;
+        }
+        return definition with { Rules = [.. definition.Rules.Select(Visit)] };
     }
 }

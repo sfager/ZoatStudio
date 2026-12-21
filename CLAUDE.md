@@ -102,12 +102,13 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
   2026-12-20: MudBlazor 9.16.0, bUnit 2.15.2, and a pin of `Microsoft.Extensions.Validation` 10.0.16 (advisory).
   **M4a done when:** these flows pass in bUnit (open, new, upload, new mapping, save and reopen byte-identical, explorer, diagnostics
   sort and click, Documents upload) and `dotnet build` and `dotnet test` are clean. **Not verified in a real browser** (see ADR 0010).
-- **M4 PR B1 (editing core, branch `m4b-mapping-workspace`, not merged):** `MappingEditor` (drop, add, update, node type, value,
-  remove), `RuleContexts`, `ValueExprs`, `RuleTreeBuilder` in `ZoatStudio.Mapping`; `MappingWorkspace` state; Mapping page with source
-  tree, rule tree (drag and drop plus a click-to-map button), inspector with a form for every value kind, context, forEach, sort,
-  emitWhen, notes, node type and delete; parameters and lookup tables panel; Save gate (ZS2053). ADR 0011, codes ZS2053-ZS2059.
-  **B1 done when:** Customer to Person is built from empty by editor operations and by the UI, saved, reopened and passes the
-  project test (`BuildFromEmptyTests`, `TestDoneWhen_...`), and every inspector form has a bUnit test.
-  **Not verified in a real browser** (drag and drop included).
-- **Next:** M4 PR B2: approve/reject and "Approve all above 0.9", filters (unmapped, suggested, with diagnostics), background
-  validation (300 ms debounce) with the diagnostics panel, Analyze with AI with progress and Cancel, the per-subtree analysis split.
+- **M4 PR B1 (merged, PR #9):** `MappingEditor`, `RuleContexts`, `ValueExprs`, `RuleTreeBuilder`; Mapping page with source and rule trees
+  (drag and drop plus click-to-map), an inspector for every value kind, parameters and lookup tables, a documents panel; the Save gate
+  (ZS2053); New mapping picks schema and samples (ZS2058, ZS2059). ADR 0011.
+- **M4 PR B2 (review, validation, AI; branch `m4b2-approval-validation-ai`, not merged):** `RuleReview` (approve, reject, reopen, "Approve all"
+  at 0.9 or above), `RuleTreeFilter` (unmapped, suggested, with diagnostics), background validation debounced 300 ms into the diagnostics
+  panel, and "Analyze with AI" (command bar and a panel: provider shown, share-samples checkbox, hints, questions, Cancel; result is an
+  unsaved edit, discarded with ZS2060 if the mapping changed meanwhile; ZS5021 when no client). ADR 0012; codes ZS2060, ZS5021.
+  **Done when:** bUnit covers the approve/reject flow, the filters, validation and the AI run with the fake client (all pass, stable under load).
+  **Not verified in a real browser**, and the Web AI path has not been run against a live model.
+- **Next:** the per-subtree analysis split for schemas over 400 nodes (ADR 0009), then review of PR B2 and M4 as a whole.

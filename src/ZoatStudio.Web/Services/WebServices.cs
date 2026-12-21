@@ -20,14 +20,14 @@ public static class WebServices
     public static IServiceCollection AddZoatStudio(this IServiceCollection services, string? settingsPath = null, IReadOnlyList<IJsonSchemaValidator>? validators = null)
     {
         services.AddSingleton<ISchemaAnalyzer, SchemaAnalyzer>();
-        services.AddSingleton(_ =>
-        {
-            var validator = SchemaValidatorSelector.Select(
+        services.AddSingleton<IJsonSchemaValidator>(_ =>
+            SchemaValidatorSelector.Select(
                 validators ?? SchemaValidators, Environment.GetEnvironmentVariable(SchemaValidatorSelector.EnvironmentVariable), out var problem)
-                ?? throw new InvalidOperationException(problem);
-            return new ProjectStore(new MappingSerializer(validator));
-        });
+                ?? throw new InvalidOperationException(problem));
+        services.AddSingleton(provider => new ProjectStore(new MappingSerializer(provider.GetRequiredService<IJsonSchemaValidator>())));
         services.AddSingleton(new RecentProjects(settingsPath ?? UserSettingsFile.DefaultPath()));
+        services.AddSingleton(new AiSettingsLocation(settingsPath ?? UserSettingsFile.DefaultPath()));
+        services.AddSingleton<IAiClientSource, ProviderClientSource>();
         services.AddScoped<WorkspaceState>();
         services.AddScoped<MappingWorkspace>();
         return services;

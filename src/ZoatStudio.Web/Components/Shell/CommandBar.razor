@@ -1,6 +1,7 @@
 @implements IDisposable
 @inject WorkspaceState State
 @inject NavigationManager Navigation
+@inject MappingWorkspace Mapping
 
 <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="command-bar">
     <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.FolderOpen" OnClick="GoToProject" data-command="open">Open project</MudButton>
@@ -8,6 +9,7 @@
     <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Save" Disabled="@(!CanRun)" OnClick="Save" data-command="save">Save@(State.IsDirty ? " *" : "")</MudButton>
     <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Build" Disabled="@(!CanRun)" OnClick="Generate" data-command="generate">Generate</MudButton>
     <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="@(!CanRun)" OnClick="RunTests" data-command="test">Run tests</MudButton>
+    <MudButton Color="Color.Inherit" StartIcon="@Icons.Material.Filled.AutoAwesome" Disabled="@(!Mapping.CanAnalyze)" OnClick="Analyze" data-command="analyze">Analyze with AI</MudButton>
     @if (State.Busy is { } busy)
     {
         <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Inherit" />
@@ -19,7 +21,11 @@
 @code {
     private bool CanRun => State.Project is not null && State.Busy is null;
 
-    protected override void OnInitialized() => State.Changed += OnChanged;
+    protected override void OnInitialized()
+    {
+        State.Changed += OnChanged;
+        Mapping.Changed += OnChanged;
+    }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
 
@@ -29,7 +35,13 @@
 
     private Task Generate() => State.GenerateAsync(CancellationToken.None);
 
+    private Task Analyze() => Mapping.AnalyzeWithAiAsync(CancellationToken.None);
+
     private Task RunTests() => State.RunTestsAsync(CancellationToken.None);
 
-    public void Dispose() => State.Changed -= OnChanged;
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        Mapping.Changed -= OnChanged;
+    }
 }

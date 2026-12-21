@@ -23,7 +23,7 @@ public class ShellTests
         // Assert
         Assert.That(layout.Find("#body").TextContent, Is.EqualTo("hello"));
         Assert.That(layout.FindAll("button[data-command]").Select(b => b.GetAttribute("data-command")),
-            Is.EqualTo(new[] { "open", "new", "save", "generate", "test" }));
+            Is.EqualTo(new[] { "open", "new", "save", "generate", "test", "analyze" }));
         Assert.That(layout.Markup, Does.Contain("No project is open."));
         Assert.That(layout.Find("section.diagnostics").TextContent, Does.Contain("Diagnostics (0)"));
     }

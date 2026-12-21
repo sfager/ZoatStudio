@@ -31,15 +31,25 @@
         }
         @foreach (var rule in Node.Rules)
         {
-            <button type="button" class="rule-chip @(Workspace.State.SelectedRuleId == rule.Id ? "selected" : "") @rule.Status" data-rule="@rule.Id"
+            <button type="button" class="rule-chip @(Workspace.State.SelectedRuleId == rule.Id ? "selected" : "") @rule.Status.ToString().ToLowerInvariant()" data-rule="@rule.Id"
                     @onclick="@(() => Workspace.State.SelectRule(rule.Id))" @onclick:stopPropagation="true">
-                <span class="badge">@rule.Status</span>
+                <span class="badge @rule.Status.ToString().ToLowerInvariant()">@rule.Status.ToString().ToLowerInvariant()</span>
                 <span>@rule.Node</span>
                 @if (ValueExprs.Summary(rule.Value) is { Length: > 0 } summary) { <span class="value">= @summary</span> }
                 @if (rule.Context is { Length: > 0 }) { <span class="value">in @rule.Context</span> }
                 @if (rule.ForEach is { Length: > 0 }) { <span class="value">for each @rule.ForEach</span> }
                 @if (rule.Confidence is { } confidence) { <span class="confidence">@confidence.ToString("0.00")</span> }
             </button>
+            @if (rule.Status != RuleStatus.Approved)
+            {
+                <button type="button" class="review approve" title="Approve" aria-label="Approve @rule.Id" data-action="@($"approve:{rule.Id}")"
+                        @onclick="@(() => Workspace.SetStatus(rule.Id, RuleStatus.Approved))" @onclick:stopPropagation="true">✓</button>
+            }
+            @if (rule.Status != RuleStatus.Rejected)
+            {
+                <button type="button" class="review reject" title="Reject" aria-label="Reject @rule.Id" data-action="@($"reject:{rule.Id}")"
+                        @onclick="@(() => Workspace.SetStatus(rule.Id, RuleStatus.Rejected))" @onclick:stopPropagation="true">✗</button>
+            }
         }
         @if (!Node.IsMapped && Node.Schema is { } unmapped && (unmapped.MaxOccurs is not null and <= 1 || unmapped.Kind == SchemaNodeKind.Attribute))
         {
@@ -70,7 +80,17 @@
             ? Workspace.SelectedTarget?.Path == s.Path && Workspace.SelectedTarget.Kind == s.Kind
             : Node.Rules.Any(r => r.Id == Workspace.State.SelectedRuleId);
 
-    protected override void OnInitialized() => _open = Open;
+    private bool? _lastOpen;
+
+    /// <summary>Follows the Open parameter when it changes (a filter was chosen), but keeps what the person toggled otherwise.</summary>
+    protected override void OnParametersSet()
+    {
+        if (_lastOpen != Open)
+        {
+            _open = Open;
+            _lastOpen = Open;
+        }
+    }
 
     private void Toggle() => _open = !_open;
 

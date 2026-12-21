@@ -71,7 +71,8 @@ public class ProjectPageTests
 
         // Act
         // Compare the attribute in code: a Windows path has backslashes, which a CSS selector would read as escapes.
-        layout.FindAll("[data-recent]").Single(e => e.GetAttribute("data-recent") == Path.GetFullPath(folder)).Click();
+        WebTestHost.Settle(layout);
+        await layout.InvokeAsync(() => layout.FindAll("[data-recent]").Single(e => e.GetAttribute("data-recent") == Path.GetFullPath(folder)).Click());
 
         // Assert
         Assert.That(host.State.Project!.Folder, Is.EqualTo(Path.GetFullPath(folder)));
