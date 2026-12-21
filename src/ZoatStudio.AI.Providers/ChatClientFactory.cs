@@ -21,7 +21,12 @@ public static class ChatClientFactory
                     problem = $"The Ollama endpoint '{profile.Endpoint}' is not a valid URL.";
                     return null;
                 }
-                return new OllamaApiClient(ollamaEndpoint, profile.Model);
+                var httpClient = new HttpClient
+                {
+                    BaseAddress = ollamaEndpoint,
+                    Timeout = TimeSpan.FromMinutes(10)
+                };
+                return new OllamaApiClient(httpClient, profile.Model);
 
             case AiProviderProfile.OpenAi:
                 var key = profile.ApiKeyVariable is { Length: > 0 } variable ? Environment.GetEnvironmentVariable(variable) : null;
