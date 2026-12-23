@@ -32,8 +32,9 @@ analyzed per top-level target subtree, with the full source outline each time.
 
 ## Consequences
 
-- Large targets get one request per part, so a run takes longer and costs more. The Web app still shows only the busy label
-  and Cancel; per-part progress is not built.
+- Large targets get one request per part, so a run takes longer and costs more. The analyzer reports each part before its
+  request (`MappingAnalysisOptions.Progress`, `AnalysisProgress(Part, Parts, Description)`): the Web command bar shows
+  "Analyzing with AI (part 2 of 9)" next to Cancel, and the CLI prints a line per part. A one-part run reports nothing visible.
 - Parts do not see each other, so the model can propose the same container twice with different contexts; the join keeps the
   first one's settings.
 - Live run (2026-12-22, local Ollama, `qwen3.5:9b`, a synthetic 453-node target): two requests, 8.5 minutes, one joined `Person` rule

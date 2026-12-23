@@ -290,6 +290,17 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
         }
     }
 
+    /// <summary>Changes the label of the running operation, for example to show which part of a long run is under way. Ignored when idle.</summary>
+    public void UpdateBusy(string label)
+    {
+        if (Busy is null || Busy == label)
+        {
+            return;
+        }
+        Busy = label;
+        Raise();
+    }
+
     public void Cancel() => _operation?.Cancel();
 
     /// <summary>Replaces the diagnostics shown in the panel, for example with the result of a background validation.</summary>

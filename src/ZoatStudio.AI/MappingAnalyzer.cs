@@ -68,6 +68,7 @@ public sealed class MappingAnalyzer(
                 ? options with { Hints = [.. options.Hints, $"The target outline shows only part {i + 1} of {pieces.Count} of a larger target schema. Map only what it shows; the other parts are analyzed in separate requests."] }
                 : options;
 
+            options.Progress?.Report(new AnalysisProgress(i + 1, pieces.Count, PieceLabel(pieces[i])));
             var outcome = await RequestAsync(source, piece, pieceOptions, definition, split, label, diagnostics, runs, cancellationToken).ConfigureAwait(false);
             if (outcome.Failed)
             {

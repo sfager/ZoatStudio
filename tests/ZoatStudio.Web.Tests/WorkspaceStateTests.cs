@@ -174,6 +174,29 @@ public class WorkspaceStateTests
     }
 
     [Test]
+    public async Task TestUpdateBusy_WhenAnOperationRuns_ChangesTheLabelAndWhenIdleDoesNothing()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        await host.State.OpenAsync(host.CopyProject(), CancellationToken.None);
+        var labels = new List<string?>();
+        host.State.Changed += () => labels.Add(host.State.Busy);
+
+        // Act
+        host.State.UpdateBusy("ignored while idle");
+        await host.State.RunOperationAsync("Analyzing with AI", _ =>
+        {
+            host.State.UpdateBusy("Analyzing with AI (part 2 of 3)");
+            host.State.UpdateBusy("Analyzing with AI (part 2 of 3)");
+            return Task.FromResult(new List<Diagnostic>());
+        }, CancellationToken.None);
+
+        // Assert
+        Assert.That(labels, Is.EqualTo(new string?[] { "Analyzing with AI", "Analyzing with AI (part 2 of 3)", null }));
+        Assert.That(host.State.Busy, Is.Null);
+    }
+
+    [Test]
     public async Task TestCancel_WhenAnOperationIsRunning_StopsItAndWhenIdleDoesNothing()
     {
         // Arrange

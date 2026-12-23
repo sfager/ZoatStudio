@@ -115,4 +115,5 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
   with the whole source, rules joined and checked per part. ZS5022 (Info); ZS5020 is now for the source only. ADR 0013. **Done when:** fake-client tests cover
   the split, the join, a failed part and the log. 
 - **Live split run (2026-12-22):** `qwen3.5:9b` on a synthetic 453-node target: 2 requests, 8.5 min, rules joined (ADR 0013). A timeout is now ZS5002, not a silent cancel (branch `m4d-timeout-is-a-failure`).
+- **Per-part progress (branch `m4e-per-part-progress`, not merged):** `MappingAnalysisOptions.Progress`; the command bar shows the part number and the CLI prints a line per part.
 - **Next:** M4 as a whole and M5 (XSLT and Test workspaces).
