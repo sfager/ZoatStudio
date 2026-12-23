@@ -136,9 +136,10 @@ public sealed class MappingAnalyzer(
                 var response = await client.GetResponseAsync(messages, chatOptions, cancellationToken).ConfigureAwait(false);
                 reply = response.Text;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // A timeout surfaces as an OperationCanceledException too; only the caller's own token means "cancelled".
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                diagnostics.Add(new Diagnostic(Severity.Error, AiDiagnosticCodes.ProviderFailed, "The AI provider call failed" + (split ? $" for {label.TrimEnd(' ', ':')}" : "") + ": " + ex.Message));
+                diagnostics.Add(new Diagnostic(Severity.Error, AiDiagnosticCodes.ProviderFailed, "The AI provider call failed" + (split ? $" for {label.TrimEnd(' ', ':')}" : "") + ": " + (ex is OperationCanceledException ? "the request timed out." : ex.Message)));
                 return new Outcome(null, [], true);
             }
 

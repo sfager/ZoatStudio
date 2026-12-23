@@ -419,6 +419,20 @@ public class MappingAnalyzerTests
     }
 
     [Test]
+    public async Task TestAnalyzeAsync_WhenTheRequestTimesOut_ReturnsZS5002NotACancellation()
+    {
+        // Arrange
+        var client = new FakeChatClient(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout."));
+
+        // Act
+        var analysis = await _h.Analyzer(client).AnalyzeAsync(_h.Source, _h.Target, _h.Options(), CancellationToken.None);
+
+        // Assert
+        Assert.That(analysis.Definition, Is.Null);
+        Assert.That(analysis.Diagnostics.Single(d => d.Code == AiDiagnosticCodes.ProviderFailed).Message, Does.Contain("timed out"));
+    }
+
+    [Test]
     public async Task TestAnalyzeAsync_WhenProviderFailsOnALaterPart_ReturnsNoDefinition()
     {
         // Arrange
