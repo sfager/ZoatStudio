@@ -90,5 +90,6 @@ Every diagnostic code with its meaning. Add a row when a code is introduced.
 | ZS5011 | Warning | A suggested rule was dropped because it calls an unknown function or gives a function the wrong number of arguments. |
 | ZS5012 | Warning | A suggested rule was dropped because an XPath in it is invalid, or cannot be written in the chosen XSLT version. |
 | ZS5013 | Warning / Error | A suggested rule was dropped for another validation reason (warning). Error when nothing usable remains, for example the proposal has no single root container. |
-| ZS5020 | Warning | The source or target schema has more than 400 nodes. It is analyzed in one request, so the model may miss parts of it (ADR 0009). |
+| ZS5020 | Warning | The source schema has more than 400 nodes. It is sent whole with every request, so the model may miss parts of it (ADR 0009, 0013). |
 | ZS5021 | Error | The AI client could not be created for the chosen profile (for example no API key in the environment variable, or an invalid endpoint). Nothing was sent. |
+| ZS5022 | Info | The target schema has more than 400 nodes, so it was analyzed in several requests, one for each part of the target. The source schema is sent whole each time. |

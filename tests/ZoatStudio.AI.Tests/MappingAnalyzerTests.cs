@@ -338,4 +338,154 @@ public class MappingAnalyzerTests
         // Assert
         Assert.That(shown, Is.EquivalentTo(ZoatStudio.Mapping.MappingValidator.FunctionNames));
     }
+
+    private const string PartOne = """
+        { "rules": [ { "target": "Person", "node": "container", "context": "/Customer", "confidence": 0.9, "rationale": "r", "children": [
+            { "target": "FullName", "node": "element", "confidence": 0.9, "rationale": "r", "value": { "kind": "path", "path": "FirstName" } } ] } ],
+          "unmappedSource": [ { "path": "/Customer/@id", "reason": "x" } ], "unmappedTarget": [], "questions": [ "Is Address always present?" ] }
+        """;
+
+    private const string PartTwo = """
+        { "rules": [ { "target": "Person", "node": "container", "context": "/Customer", "confidence": 0.9, "rationale": "r", "children": [
+            { "target": "Location", "node": "container", "context": "Address", "confidence": 0.9, "rationale": "r", "children": [
+              { "target": "StreetAddress", "node": "element", "confidence": 0.9, "rationale": "r", "value": { "kind": "path", "path": "Street" } },
+              { "target": "CityName", "node": "element", "confidence": 0.9, "rationale": "r", "value": { "kind": "path", "path": "City" } } ] } ] } ],
+          "unmappedSource": [], "unmappedTarget": [], "questions": [ "Is Address always present?", "Which city is meant?" ] }
+        """;
+
+    private MappingAnalyzer SmallBudget(FakeChatClient client, IAiRunLog? log = null) =>
+        new(client, new ZoatStudio.Mapping.HandWrittenJsonSchemaValidator(), _h.Validator, log, false, maxRequestNodes: 3);
+
+    [Test]
+    public async Task TestAnalyzeAsync_WhenTargetIsLarge_AsksOncePerPartAndJoinsTheRules()
+    {
+        // Arrange
+        var client = new FakeChatClient(PartOne, PartTwo);
+
+        // Act
+        var analysis = await SmallBudget(client).AnalyzeAsync(_h.Source, _h.Target, _h.Options(), CancellationToken.None);
+
+        // Assert
+        Assert.That(client.Requests, Has.Count.EqualTo(2));
+        var first = client.Requests[0].Single(m => m.Role == ChatRole.User).Text;
+        var second = client.Requests[1].Single(m => m.Role == ChatRole.User).Text;
+        Assert.That(first, Does.Contain("FullName").And.Not.Contain("StreetAddress"));
+        Assert.That(second, Does.Contain("StreetAddress").And.Not.Contain("FullName"));
+        Assert.That(first, Does.Contain("FirstName").And.Contain("Orders"), "the whole source goes with every part");
+        Assert.That(second, Does.Contain("FirstName").And.Contain("Orders"));
+        Assert.That(first, Does.Contain("part 1 of 2"));
+        Assert.That(second, Does.Contain("part 2 of 2"));
+
+        var definition = analysis.Definition!;
+        var person = definition.Rules.Single();
+        Assert.That(person.Target, Is.EqualTo("Person"));
+        Assert.That(person.Children!.Select(c => c.Target), Is.EqualTo(new[] { "FullName", "Location" }));
+        Assert.That(AnalyzerHarness.All(definition.Rules).Select(r => r.Id).Distinct().Count(), Is.EqualTo(5));
+        Assert.That(analysis.Questions, Is.EqualTo(new[] { "Is Address always present?", "Which city is meant?" }));
+        Assert.That(definition.Unmapped.Source, Is.Empty, "a part cannot know what another part used");
+        var info = analysis.Diagnostics.Single(d => d.Code == AiDiagnosticCodes.SplitAnalysis);
+        Assert.That(info.Severity, Is.EqualTo(Severity.Info));
+        Assert.That(_h.Validator.Validate(definition, _h.Source, _h.Target).Where(d => d.Severity == Severity.Error), Is.Empty);
+    }
+
+    [Test]
+    public async Task TestAnalyzeAsync_WhenTargetIsSmall_UsesOneRequestAndNoSplitNote()
+    {
+        // Arrange
+        var client = FakeChatClient.FromFixtures("customer-to-person.valid.json");
+
+        // Act
+        var analysis = await _h.Analyzer(client).AnalyzeAsync(_h.Source, _h.Target, _h.Options(), CancellationToken.None);
+
+        // Assert
+        Assert.That(client.Requests, Has.Count.EqualTo(1));
+        Assert.That(analysis.Diagnostics.Any(d => d.Code == AiDiagnosticCodes.SplitAnalysis), Is.False);
+        Assert.That(client.Requests[0].Single(m => m.Role == ChatRole.User).Text, Does.Not.Contain("larger target schema"));
+    }
+
+    [Test]
+    public async Task TestAnalyzeAsync_WhenOnePartIsUnusable_KeepsTheOtherPartAndReportsWhichFailed()
+    {
+        // Arrange
+        var client = new FakeChatClient(PartOne, "garbage", "still garbage");
+
+        // Act
+        var analysis = await SmallBudget(client).AnalyzeAsync(_h.Source, _h.Target, _h.Options(), CancellationToken.None);
+
+        // Assert
+        var error = analysis.Diagnostics.Single(d => d.Code == AiDiagnosticCodes.UnusableReply);
+        Assert.That(error.Message, Does.Contain("part 2 of 2"));
+        Assert.That(AnalyzerHarness.All(analysis.Definition!.Rules).Select(r => r.Target), Is.EqualTo(new[] { "Person", "FullName" }));
+    }
+
+    [Test]
+    public async Task TestAnalyzeAsync_WhenProviderFailsOnALaterPart_ReturnsNoDefinition()
+    {
+        // Arrange
+        var client = new FakeChatClient(PartOne, new HttpRequestException("down"));
+
+        // Act
+        var analysis = await SmallBudget(client).AnalyzeAsync(_h.Source, _h.Target, _h.Options(), CancellationToken.None);
+
+        // Assert
+        Assert.That(analysis.Definition, Is.Null);
+        Assert.That(analysis.Diagnostics.Single(d => d.Code == AiDiagnosticCodes.ProviderFailed).Message, Does.Contain("part 2 of 2").And.Contain("down"));
+    }
+
+    [Test]
+    public async Task TestAnalyzeAsync_WhenTargetIsSplit_LogsEveryRequest()
+    {
+        // Arrange
+        var log = new RecordingLog();
+        var client = new FakeChatClient(PartOne, PartTwo);
+
+        // Act
+        await SmallBudget(client, log).AnalyzeAsync(_h.Source, _h.Target, _h.Options(), CancellationToken.None);
+
+        // Assert
+        Assert.That(log.Runs, Has.Count.EqualTo(2));
+        Assert.That(log.Runs.All(r => r.Diagnostics.Any(d => d.Contains("ZS5022"))), Is.True);
+    }
+
+    [Test]
+    public void TestPartition_WhenNodeFits_ReturnsItWhole()
+    {
+        // Arrange
+        var root = _h.Target.Root;
+
+        // Act
+        var pieces = MappingAnalyzer.Partition(root, 100);
+
+        // Assert
+        Assert.That(pieces, Has.Count.EqualTo(1));
+        Assert.That(pieces[0], Is.SameAs(root));
+    }
+
+    [Test]
+    public void TestPartition_WhenAChildIsTooBigAlone_CutsItAgainAndKeepsTheSpine()
+    {
+        // Arrange
+        var root = _h.Target.Root;   // Person: FullName, Location (StreetAddress, CityName)
+
+        // Act
+        var pieces = MappingAnalyzer.Partition(root, 1);
+
+        // Assert
+        static IEnumerable<string> Leaves(ZoatStudio.Core.Schema.SchemaNode n) =>
+            n.Children.Count == 0 ? [n.Path] : n.Children.SelectMany(Leaves);
+        Assert.That(pieces.SelectMany(Leaves), Is.EqualTo(Leaves(root)));
+        Assert.That(pieces.All(p => p.Name == "Person"), Is.True);
+        Assert.That(pieces, Has.Count.EqualTo(3));
+    }
+
+    private sealed class RecordingLog : IAiRunLog
+    {
+        public List<AiRunRecord> Runs { get; } = [];
+
+        public Task WriteAsync(AiRunRecord run, CancellationToken cancellationToken)
+        {
+            Runs.Add(run);
+            return Task.CompletedTask;
+        }
+    }
 }
