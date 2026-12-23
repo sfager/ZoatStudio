@@ -1,15 +1,48 @@
 @using ZoatStudio.Core.Schema
+@using ZoatStudio.Mapping
 @implements IDisposable
 @inject MappingWorkspace Workspace
 
-<ul class="tree rule-tree">
-    @foreach (var node in Workspace.RuleTree)
+<div class="review-all">
+    <button type="button" data-action="approve-all" disabled="@(Approvable == 0)" @onclick="@(() => Workspace.ApproveAtLeast(Threshold))">
+        Approve all suggestions at @Threshold.ToString("0.0") or above (@Approvable)
+    </button>
+</div>
+<div class="filters" role="group" aria-label="Filter the rule tree">
+    @foreach (var (filter, label) in Filters)
     {
-        <RuleTreeRow Node="node" Open="@(Count(Workspace.Target!.Root) <= SourceTree.LazyAbove)" />
+        var chosen = filter;
+        <button type="button" class="filter @(Workspace.Filter == chosen ? "active" : "")" aria-pressed="@(Workspace.Filter == chosen ? "true" : "false")"
+                data-filter="@chosen.ToString().ToLowerInvariant()" @onclick="@(() => Workspace.SetFilter(chosen))">
+            @label @if (chosen != RuleFilter.All) { <span class="count" data-count>@Workspace.CountFor(chosen)</span> }
+        </button>
+    }
+</div>
+@{
+    var visible = Workspace.VisibleRuleTree;
+}
+@if (visible.Count == 0)
+{
+    <p class="hint" data-empty="no-matches">Nothing matches this filter.</p>
+}
+<ul class="tree rule-tree">
+    @foreach (var node in visible)
+    {
+        <RuleTreeRow @key="node.Key" Node="node" Open="@(Workspace.Filter != RuleFilter.All || Count(Workspace.Target!.Root) <= SourceTree.LazyAbove)" />
     }
 </ul>
 
 @code {
+    /// <summary>The guide says "above 0.9"; a rule at exactly 0.9 is included, because that is what a person means by it.</summary>
+    private const double Threshold = 0.9;
+
+    private static readonly (RuleFilter Filter, string Label)[] Filters =
+    [
+        (RuleFilter.All, "All"), (RuleFilter.Unmapped, "Unmapped targets"), (RuleFilter.Suggested, "Suggested"), (RuleFilter.WithDiagnostics, "With diagnostics"),
+    ];
+
+    private int Approvable => Workspace.ApprovableAtLeast(Threshold);
+
     protected override void OnInitialized() => Workspace.Changed += OnChanged;
 
     private void OnChanged() => InvokeAsync(StateHasChanged);

@@ -429,3 +429,4 @@ FodyWeavers.xsd
 .zoatstudio/
 *.actual
 TestResults/
+.DS_Store 

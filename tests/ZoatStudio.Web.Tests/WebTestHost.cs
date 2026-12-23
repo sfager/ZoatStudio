@@ -28,6 +28,14 @@ public sealed class WebTestHost : IAsyncDisposable
 
     public BunitContext Context { get; }
 
+    /// <summary>Makes "Analyze with AI" talk to this client instead of a model. Call it before anything resolves a service.</summary>
+    public void UseAiClient(Microsoft.Extensions.AI.IChatClient client) =>
+        Context.Services.AddSingleton<IAiClientSource>(new FixedClientSource(client));
+
+    /// <summary>Makes creating the AI client fail with this explanation, as a missing API key would.</summary>
+    public void UseAiClientFailure(string problem) =>
+        Context.Services.AddSingleton<IAiClientSource>(new FixedClientSource(null, problem));
+
     public string SettingsFile => Path.Combine(_folder, "settings.json");
 
     /// <summary>A folder that belongs to this test and is removed with it.</summary>
@@ -78,9 +86,17 @@ public sealed class WebTestHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Context.DisposeAsync();
-        if (Directory.Exists(_folder))
+        // A background write (the recent-projects file, an AI log) can still be finishing; try again briefly before giving up on a temp folder.
+        for (var attempt = 0; attempt < 10 && Directory.Exists(_folder); attempt++)
         {
-            Directory.Delete(_folder, true);
+            try
+            {
+                Directory.Delete(_folder, true);
+            }
+            catch (IOException) when (attempt < 9)
+            {
+                await Task.Delay(50);
+            }
         }
     }
 
@@ -95,5 +111,47 @@ public sealed class WebTestHost : IAsyncDisposable
         {
             Copy(directory, Path.Combine(to, Path.GetFileName(directory)));
         }
+    }
+}
+
+/// <summary>An <see cref="IAiClientSource"/> that hands out one prepared client (or a failure), and remembers the profile it was asked for.</summary>
+internal sealed class FixedClientSource(Microsoft.Extensions.AI.IChatClient? client, string? problem = null) : IAiClientSource
+{
+    public ZoatStudio.AI.AiProviderProfile? Asked { get; private set; }
+
+    public Microsoft.Extensions.AI.IChatClient? Create(ZoatStudio.AI.AiProviderProfile profile, out string? failure)
+    {
+        Asked = profile;
+        failure = problem;
+        return client;
+    }
+}
+
+/// <summary>A chat client that waits until the test lets it answer, so the test can act while the model is "working".</summary>
+internal sealed class GateChatClient(string reply) : Microsoft.Extensions.AI.IChatClient
+{
+    private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task Started => _started.Task;
+
+    public void Release() => _release.TrySetResult();
+
+    public async Task<Microsoft.Extensions.AI.ChatResponse> GetResponseAsync(
+        IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages, Microsoft.Extensions.AI.ChatOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        _started.TrySetResult();
+        await _release.Task.WaitAsync(cancellationToken);
+        return new Microsoft.Extensions.AI.ChatResponse(new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.Assistant, reply));
+    }
+
+    public IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages, Microsoft.Extensions.AI.ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+    public void Dispose()
+    {
     }
 }

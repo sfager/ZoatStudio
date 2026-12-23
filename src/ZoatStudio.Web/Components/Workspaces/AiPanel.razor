@@ -1,0 +1,56 @@
+@implements IDisposable
+@using ZoatStudio.AI
+@inject MappingWorkspace Workspace
+
+<details class="declarations ai-panel" data-ai-panel open="@(Workspace.AiSummary is not null || Workspace.AiQuestions.Count > 0)">
+    <summary>Analyze with AI</summary>
+    @{
+        var profile = Workspace.Profile(out _, out var problem);
+    }
+    @if (profile is null)
+    {
+        <p class="hint" data-hint="ai-profile">@problem</p>
+    }
+    else
+    {
+        <p data-ai-target>Will ask <strong>@profile.Provider</strong> (@profile.Model)@(profile.Endpoint is { Length: > 0 } endpoint ? $" at {endpoint}" : "").</p>
+        <label class="check">
+            <input type="checkbox" data-field="ai.share" checked="@Workspace.ShareSampleValues" @onchange="@(e => Workspace.AiShareSampleValues = (bool)e.Value!)" />
+            Share sample values with the model
+        </label>
+        @if (!AiProfiles.IsLocal(profile))
+        {
+            <p class="hint warn" data-hint="ai-remote">
+                This sends the structure of both schemas@(Workspace.ShareSampleValues ? " and sample values from your files" : "") to @profile.Provider, outside this computer.
+            </p>
+        }
+        <label>Hints for the model (one per line)
+            <textarea data-field="ai.hint" @onchange="@(e => Workspace.AiHint = e.Value?.ToString() ?? "")">@Workspace.AiHint</textarea>
+        </label>
+        <button type="button" data-action="analyze-ai" disabled="@(!Workspace.CanAnalyze)" @onclick="@(() => Workspace.AnalyzeWithAiAsync(CancellationToken.None))">Analyze with AI</button>
+    }
+    @if (Workspace.AiSummary is { } summary) { <p data-ai-summary>@summary</p> }
+    @if (Workspace.AiQuestions.Count > 0)
+    {
+        <div data-ai-questions>
+            <strong>Questions from the model</strong> (answer them in the hints and run again)
+            <ul>@foreach (var question in Workspace.AiQuestions) { <li>@question</li> }</ul>
+        </div>
+    }
+</details>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Workspace.Changed += OnChanged;
+        Workspace.State.Changed += OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Workspace.Changed -= OnChanged;
+        Workspace.State.Changed -= OnChanged;
+    }
+}

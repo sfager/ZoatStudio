@@ -168,3 +168,78 @@ public class RuleTreeBuilderTests
         Assert.That(tree[1].Rules.Single().Id, Is.EqualTo("r-wrong"));
     }
 }
+
+[TestFixture]
+public class RuleTreeFilterTests
+{
+    private static readonly IReadOnlySet<string> None = new HashSet<string>();
+
+    private static IReadOnlyList<RuleTreeNode> Tree()
+    {
+        var person = new SchemaAnalyzer().Analyze(new SchemaInput(
+            [new SchemaSource("p.xsd", Fixtures.Read("projects", "customer-integration", "schemas", "person.xsd"))], [], "Person")).Model!;
+        var definition = new MappingDefinition(
+            MappingDefinition.CurrentFormatVersion, "m", "M",
+            new DocumentSpec("Customer", new Dictionary<string, string>(), null, []), new DocumentSpec("Person", new Dictionary<string, string>(), null, []),
+            new OutputOptions(),
+            [new MappingRule("r-p", "Person", RuleNode.Container, Children:
+            [
+                new MappingRule("r-n", "FullName", RuleNode.Element, Value: new PathExpr("First")),
+                new MappingRule("r-l", "Location", RuleNode.Container, Children:
+                [
+                    new MappingRule("r-c", "CityName", RuleNode.Element, RuleStatus.Suggested, RuleOrigin.Ai, new PathExpr("City"), Confidence: 0.8),
+                ]),
+            ])],
+            [], [], new UnmappedPaths([], []), []);
+        return RuleTreeBuilder.Build(definition, person);
+    }
+
+    private static List<string> Names(IEnumerable<RuleTreeNode> nodes) =>
+        [.. nodes.SelectMany(n => new[] { n.Schema!.Name }.Concat(Names(n.Children)))];
+
+    [Test]
+    public void TestApply_WhenAll_ReturnsTheTreeUnchanged()
+    {
+        // Arrange
+        var tree = Tree();
+
+        // Act / Assert
+        Assert.That(RuleTreeFilter.Apply(tree, RuleFilter.All, None), Is.SameAs(tree));
+    }
+
+    [Test]
+    public void TestApply_WhenUnmapped_KeepsTheUnmappedNodeAndTheNodesAboveIt()
+    {
+        // Arrange / Act
+        var kept = RuleTreeFilter.Apply(Tree(), RuleFilter.Unmapped, None);
+
+        // Assert: StreetAddress is the only node without a rule; Person and Location stay as its path.
+        Assert.That(Names(kept), Is.EqualTo(new[] { "Person", "Location", "StreetAddress" }));
+        Assert.That(RuleTreeFilter.Count(Tree(), RuleFilter.Unmapped, None), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TestApply_WhenSuggested_KeepsOnlyTheNodeWithASuggestedRuleAndItsAncestors()
+    {
+        // Arrange / Act
+        var kept = RuleTreeFilter.Apply(Tree(), RuleFilter.Suggested, None);
+
+        // Assert
+        Assert.That(Names(kept), Is.EqualTo(new[] { "Person", "Location", "CityName" }));
+        Assert.That(RuleTreeFilter.Count(Tree(), RuleFilter.Suggested, None), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TestApply_WhenWithDiagnostics_KeepsTheRulesTheValidatorNamed()
+    {
+        // Arrange
+        var flagged = new HashSet<string> { "r-n" };
+
+        // Act
+        var kept = RuleTreeFilter.Apply(Tree(), RuleFilter.WithDiagnostics, flagged);
+
+        // Assert
+        Assert.That(Names(kept), Is.EqualTo(new[] { "Person", "FullName" }));
+        Assert.That(RuleTreeFilter.Apply(Tree(), RuleFilter.WithDiagnostics, None), Is.Empty);
+    }
+}

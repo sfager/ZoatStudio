@@ -1,8 +1,11 @@
+using ZoatStudio.AI;
+using ZoatStudio.Core.Abstractions;
 using ZoatStudio.Core.Diagnostics;
 using ZoatStudio.Core.Mapping;
 using ZoatStudio.Core.Schema;
 using ZoatStudio.Mapping;
 using ZoatStudio.Pipeline;
+using ZoatStudio.Projects;
 
 namespace ZoatStudio.Web.Services;
 
@@ -14,12 +17,18 @@ namespace ZoatStudio.Web.Services;
 public sealed class MappingWorkspace : IDisposable
 {
     private readonly WorkspaceState _state;
+    private readonly IAiClientSource _clients;
+    private readonly AiSettingsLocation _aiSettings;
+    private readonly IJsonSchemaValidator _schemaValidator;
     private string? _loadedKey;
     private SchemaModel? _source, _target;
 
-    public MappingWorkspace(WorkspaceState state)
+    public MappingWorkspace(WorkspaceState state, IAiClientSource clients, AiSettingsLocation aiSettings, IJsonSchemaValidator schemaValidator)
     {
         _state = state;
+        _clients = clients;
+        _aiSettings = aiSettings;
+        _schemaValidator = schemaValidator;
         _state.Changed += OnStateChanged;
     }
 
@@ -47,6 +56,47 @@ public sealed class MappingWorkspace : IDisposable
         Definition is { } definition && _target is not null ? RuleTreeBuilder.Build(definition, _target) : [];
 
     public WorkspaceState State => _state;
+
+    // ---- filters and rule diagnostics ----------------------------------------------------------------------------
+
+    public RuleFilter Filter { get; private set; } = RuleFilter.All;
+
+    public void SetFilter(RuleFilter filter)
+    {
+        Filter = filter;
+        Changed?.Invoke();
+    }
+
+    /// <summary>The rule tree after the filter. Unfiltered it is the whole tree.</summary>
+    public IReadOnlyList<RuleTreeNode> VisibleRuleTree => RuleTreeFilter.Apply(RuleTree, Filter, RuleIdsWithDiagnostics);
+
+    /// <summary>How many nodes each filter would show, for the filter buttons.</summary>
+    public int CountFor(RuleFilter filter) => RuleTreeFilter.Count(RuleTree, filter, RuleIdsWithDiagnostics);
+
+    private MappingDefinition? _validatedDefinition;
+    private SchemaModel? _validatedSource, _validatedTarget;
+    private IReadOnlyList<Diagnostic> _validation = [];
+
+    /// <summary>What the mapping validator says about the current definition. Cached until the definition or a model changes.</summary>
+    public IReadOnlyList<Diagnostic> Validation
+    {
+        get
+        {
+            if (Definition is not { } definition || _source is null || _target is null)
+            {
+                return [];
+            }
+            if (!ReferenceEquals(definition, _validatedDefinition) || !ReferenceEquals(_source, _validatedSource) || !ReferenceEquals(_target, _validatedTarget))
+            {
+                _validation = new MappingValidator().Validate(definition, _source, _target);
+                (_validatedDefinition, _validatedSource, _validatedTarget) = (definition, _source, _target);
+            }
+            return _validation;
+        }
+    }
+
+    public IReadOnlySet<string> RuleIdsWithDiagnostics =>
+        Validation.Select(d => d.Location?.RuleId).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The target schema node a rule writes to, or null when the rule's target is not in the schema.</summary>
     public SchemaNode? SchemaNodeOf(string ruleId)
@@ -108,6 +158,7 @@ public sealed class MappingWorkspace : IDisposable
         finally
         {
             IsLoading = false;
+            ScheduleValidation();
             Changed?.Invoke();
         }
     }
@@ -163,6 +214,31 @@ public sealed class MappingWorkspace : IDisposable
 
     public bool SetValue(string ruleId, ValueExpr? value) => Apply(editor => editor.SetValue(Definition!, ruleId, value), keepSelection: true);
 
+    /// <summary>Approves, rejects, or puts back to "suggested" (undoing a review).</summary>
+    public bool SetStatus(string ruleId, RuleStatus status)
+    {
+        var result = RuleReview.SetStatus(Definition!, ruleId, status);
+        return Commit(result);
+    }
+
+    /// <summary>The rules "Approve all" would approve right now.</summary>
+    public int ApprovableAtLeast(double threshold) => Definition is { } d ? RuleReview.ApprovableAtLeast(d, threshold).Count : 0;
+
+    /// <summary>Approves the suggested rules with a confidence of at least the threshold. Returns how many.</summary>
+    public int ApproveAtLeast(double threshold)
+    {
+        if (Definition is not { } definition || _state.CurrentMapping is not { } mapping)
+        {
+            return 0;
+        }
+        var (updated, count) = RuleReview.ApproveAtLeast(definition, threshold);
+        if (count > 0)
+        {
+            _state.ReplaceDefinition(mapping.Definition.Id, updated);
+        }
+        return count;
+    }
+
     public bool Remove(string ruleId)
     {
         var removed = Apply(editor => editor.RemoveRule(Definition!, ruleId), keepSelection: true);
@@ -198,6 +274,17 @@ public sealed class MappingWorkspace : IDisposable
         }
     }
 
+    private bool Commit(EditResult result)
+    {
+        if (!result.Succeeded || _state.CurrentMapping is not { } mapping)
+        {
+            if (result.Problem is not null) { _state.Report([result.Problem]); }
+            return false;
+        }
+        _state.ReplaceDefinition(mapping.Definition.Id, result.Definition);
+        return true;
+    }
+
     private bool Apply(Func<MappingEditor, EditResult> edit, bool keepSelection = false)
     {
         if (Definition is null || _source is null || _target is null || _state.CurrentMapping is not { } mapping)
@@ -214,11 +301,159 @@ public sealed class MappingWorkspace : IDisposable
         return true;
     }
 
-    private void OnStateChanged() => Changed?.Invoke();
+    private void OnStateChanged()
+    {
+        ScheduleValidation();
+        Changed?.Invoke();
+    }
+
+    // ---- Analyze with AI ----------------------------------------------------------------------------------------
+
+    /// <summary>What the person typed to guide the model: one hint per line.</summary>
+    public string AiHint { get; set; } = "";
+
+    /// <summary>Whether sample values may be sent to the model. Null follows the project's setting.</summary>
+    public bool? AiShareSampleValues { get; set; }
+
+    public bool ShareSampleValues => AiShareSampleValues ?? _state.Project?.Manifest.Ai.ShareSampleValues ?? true;
+
+    /// <summary>Questions the model asked in the last run. Answer them in the hint box and run again.</summary>
+    public IReadOnlyList<string> AiQuestions { get; private set; } = [];
+
+    /// <summary>One line about the last run, for the AI panel.</summary>
+    public string? AiSummary { get; private set; }
+
+    public bool CanAnalyze => _state.Project is not null && _state.Busy is null && !IsLoading && _source is not null && _target is not null && Definition is not null;
+
+    /// <summary>The profile the project asks for, or null (with the reason in <paramref name="problem"/>) when it is not defined.</summary>
+    public AiProviderProfile? Profile(out AiAppSettings settings, out string? problem)
+    {
+        var (loaded, settingsProblem) = _aiSettings.Load();
+        settings = loaded;
+        var name = _state.Project?.Manifest.Ai.Profile;
+        var profile = loaded.Resolve(name);
+        problem = profile is null ? $"The AI profile '{name}' is not defined in settings.json." : settingsProblem;
+        return profile;
+    }
+
+    /// <summary>
+    /// Asks the model for rule suggestions for the current mapping and stores the merged result (unsaved, like any edit).
+    /// Approved, user and rejected rules are kept by the merger; earlier suggestions are replaced. Shows progress and Cancel through
+    /// the busy state. If the mapping is edited while the model works, the result is discarded (ZS2060) rather than overwrite the edit.
+    /// </summary>
+    public Task AnalyzeWithAiAsync(CancellationToken cancellationToken)
+    {
+        if (!CanAnalyze)
+        {
+            return Task.CompletedTask;
+        }
+        var project = _state.Project!;
+        var mapping = _state.CurrentMapping!;
+        var started = mapping.Definition;
+        var (source, target) = (_source!, _target!);
+        var hints = AiHint.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var share = ShareSampleValues;
+        return _state.RunOperationAsync("Analyzing with AI", async token =>
+        {
+            AiSummary = null;
+            AiQuestions = [];
+            var profile = Profile(out var settings, out var problem);
+            if (profile is null)
+            {
+                return [new Diagnostic(Severity.Error, AiDiagnosticCodes.UnknownProfile, problem!)];
+            }
+            using var client = _clients.Create(profile, out var clientProblem);
+            if (client is null)
+            {
+                return [new Diagnostic(Severity.Error, AiDiagnosticCodes.ClientUnavailable, clientProblem ?? "The AI client could not be created.")];
+            }
+            var log = new FolderAiRunLog(Path.Combine(project.Folder, ".zoatstudio", "ai-log"));
+            var analyzer = new MappingAnalyzer(client, _schemaValidator, new MappingValidator(), log, profile.UsesSchema);
+            var analysis = await analyzer.AnalyzeAsync(source, target, new MappingAnalysisOptions(started, hints, share), token);
+            var diagnostics = analysis.Diagnostics.ToList();
+            AiQuestions = analysis.Questions;
+            if (analysis.Definition is null)
+            {
+                AiSummary = "The model gave nothing usable. No rules were changed.";
+                return diagnostics;
+            }
+            if (!ReferenceEquals(started, Definition))
+            {
+                diagnostics.Add(new Diagnostic(Severity.Warning, ProjectDiagnosticCodes.EditedDuringAnalysis,
+                    "The mapping was edited while the AI was working, so its suggestions were discarded. Run Analyze with AI again."));
+                AiSummary = "Suggestions discarded because the mapping changed.";
+                return diagnostics;
+            }
+            var suggested = RuleIds.All(analysis.Definition.Rules).Where(r => r.Status == RuleStatus.Suggested && r.Origin == RuleOrigin.Ai).ToList();
+            var low = suggested.Count(r => r.Confidence is { } c && c < settings.ConfidenceThreshold);
+            // The summary is set before the result is stored, so the change notification that follows renders both together.
+            AiSummary = $"{suggested.Count} suggested rule(s) from {profile.Provider} ({profile.Model}); {low} below confidence {settings.ConfidenceThreshold:0.##}. Review them in the rule tree.";
+            _state.ReplaceDefinition(started.Id, analysis.Definition);
+            return diagnostics;
+        }, cancellationToken);
+    }
+
+    // ---- background validation ---------------------------------------------------------------------------------
+
+    /// <summary>How long edits must stop before the mapping is validated again (the guide says 300 ms).</summary>
+    public TimeSpan ValidationDelay { get; set; } = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>How many times the validator has run in the background; for tests.</summary>
+    public int ValidationRuns { get; private set; }
+
+    private CancellationTokenSource? _validationTimer;
+    private MappingDefinition? _scheduledDefinition;
+    private SchemaModel? _scheduledSource, _scheduledTarget;
+
+    /// <summary>
+    /// Validates after the definition (or a model) changed, once edits have paused. Each new change restarts the wait, so a burst of
+    /// edits gives one run. The validator works on immutable values, so it runs off the dispatcher; the result is published only if
+    /// it is still for the current definition.
+    /// </summary>
+    private void ScheduleValidation()
+    {
+        var definition = Definition;
+        if (ReferenceEquals(definition, _scheduledDefinition) && ReferenceEquals(_source, _scheduledSource) && ReferenceEquals(_target, _scheduledTarget))
+        {
+            return;
+        }
+        (_scheduledDefinition, _scheduledSource, _scheduledTarget) = (definition, _source, _target);
+        _validationTimer?.Cancel();
+        if (definition is null || _source is null || _target is null)
+        {
+            _validationTimer = null;
+            _state.SetValidation([]);
+            return;
+        }
+        var timer = _validationTimer = new CancellationTokenSource();
+        var (source, target) = (_source, _target);
+        _ = ValidateAfterPauseAsync(definition, source, target, timer.Token);
+    }
+
+    private async Task ValidateAfterPauseAsync(MappingDefinition definition, SchemaModel source, SchemaModel target, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(ValidationDelay, token);
+            var found = await Task.Run(() => new MappingValidator().Validate(definition, source, target), token);
+            if (token.IsCancellationRequested || !ReferenceEquals(definition, Definition))
+            {
+                return;
+            }
+            ValidationRuns++;
+            (_validatedDefinition, _validatedSource, _validatedTarget, _validation) = (definition, source, target, found);
+            _state.SetValidation(found);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer edit restarted the wait.
+        }
+    }
 
     public void Dispose()
     {
         _state.Changed -= OnStateChanged;
+        _validationTimer?.Cancel();
         Changed = null;
     }
 }

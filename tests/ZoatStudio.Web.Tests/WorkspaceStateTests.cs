@@ -245,4 +245,25 @@ public class WorkspaceStateTests
         Assert.That(relative, Is.Null);
         Assert.That(host.State.Diagnostics.Single().Code, Is.EqualTo("ZS2048"));
     }
+
+    [Test]
+    public async Task TestSetValidation_WhenTheResultIsTheSame_DoesNotNotifyAndKeepsActionDiagnosticsApart()
+    {
+        // Arrange
+        await using var host = new WebTestHost();
+        var action = new ZoatStudio.Core.Diagnostics.Diagnostic(ZoatStudio.Core.Diagnostics.Severity.Error, "ZS9001", "action");
+        var found = new ZoatStudio.Core.Diagnostics.Diagnostic(ZoatStudio.Core.Diagnostics.Severity.Warning, "ZS9002", "found", new ZoatStudio.Core.Diagnostics.DiagnosticLocation(RuleId: "r"));
+        var notifications = 0;
+        host.State.Report([action]);
+        host.State.Changed += () => notifications++;
+
+        // Act
+        host.State.SetValidation([found]);
+        host.State.SetValidation([found]);
+        host.State.Report([action]);
+
+        // Assert
+        Assert.That(notifications, Is.EqualTo(2), "one for the new result, one for the Report; the repeat was ignored");
+        Assert.That(host.State.Diagnostics.Select(d => d.Code), Is.EqualTo(new[] { "ZS9001", "ZS9002" }));
+    }
 }

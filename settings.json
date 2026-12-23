@@ -1,2 +1,12 @@
-{ "ai": { "defaultProfile": "ollama",
-          "profiles": { "ollama": { "provider": "ollama", "model": "qwen3.5:4b", "endpoint": "http://localhost:11434" } } } }
+{
+    "ai": {
+        "defaultProfile": "ollama",
+        "profiles": {
+            "ollama": {
+                "provider": "ollama",
+                "model": "qwen3.5:4b",
+                "endpoint": "http://localhost:11434"
+            }
+        }
+    }
+}
