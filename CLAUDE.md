@@ -113,5 +113,6 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
 - **M4 PR B2 is merged (PR #10).**
 - **M4 PR C (per-part analysis, branch `m4c-per-subtree-analysis`, not merged):** a target of more than 400 nodes is cut into parts (`MappingAnalyzer.Partition`), one request per part
   with the whole source, rules joined and checked per part. ZS5022 (Info); ZS5020 is now for the source only. ADR 0013. **Done when:** fake-client tests cover
-  the split, the join, a failed part and the log. **Not run against a live model.**
-- **Next:** review of PR C, then M4 as a whole and M5 (XSLT and Test workspaces).
+  the split, the join, a failed part and the log. 
+- **Live split run (2026-12-22):** `qwen3.5:9b` on a synthetic 453-node target: 2 requests, 8.5 min, rules joined (ADR 0013). A timeout is now ZS5002, not a silent cancel (branch `m4d-timeout-is-a-failure`).
+- **Next:** M4 as a whole and M5 (XSLT and Test workspaces).

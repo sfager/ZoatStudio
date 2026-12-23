@@ -107,6 +107,20 @@ public class TargetSchemaDrafterTests
     }
 
     [Test]
+    public async Task TestDraftAsync_WhenTheRequestTimesOut_ReturnsZS5002NotACancellation()
+    {
+        // Arrange
+        var client = new FakeChatClient(new TaskCanceledException("timeout"));
+
+        // Act
+        var draft = await new TargetSchemaDrafter(client).DraftAsync("An invoice", null, CancellationToken.None);
+
+        // Assert
+        Assert.That(draft.Xml, Is.Null);
+        Assert.That(draft.Diagnostics.Single(d => d.Code == AiDiagnosticCodes.ProviderFailed).Message, Does.Contain("timed out"));
+    }
+
+    [Test]
     public async Task TestDraftAsync_WhenProviderThrows_ReturnsZS5002()
     {
         // Arrange

@@ -36,4 +36,8 @@ analyzed per top-level target subtree, with the full source outline each time.
   and Cancel; per-part progress is not built.
 - Parts do not see each other, so the model can propose the same container twice with different contexts; the join keeps the
   first one's settings.
-- Not run against a live model with a real 400-node schema; the tests use the fake client and a small limit.
+- Live run (2026-12-22, local Ollama, `qwen3.5:9b`, a synthetic 453-node target): two requests, 8.5 minutes, one joined `Person` rule
+  with rules from both parts, none dropped, four questions. The model also mapped meaningless filler fields (`Field8_01`...) to
+  source paths at confidence 0.7 to 0.9; the checks cannot catch that, so review is what keeps it out. `deepseek-r1:8b` did not
+  finish its first request in 10 minutes. A timeout used to look like a cancellation and print nothing; it is now ZS5002.
+- Tests use the fake client and a small limit.

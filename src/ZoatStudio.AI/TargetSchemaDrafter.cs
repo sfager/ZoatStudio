@@ -31,9 +31,10 @@ public sealed class TargetSchemaDrafter(IChatClient client, IAiRunLog? runLog = 
             {
                 reply = (await client.GetResponseAsync(messages, new ChatOptions { Temperature = 0 }, cancellationToken).ConfigureAwait(false)).Text;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // A timeout surfaces as an OperationCanceledException too; only the caller's own token means "cancelled".
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                diagnostics.Add(new Diagnostic(Severity.Error, AiDiagnosticCodes.ProviderFailed, "The AI provider call failed: " + ex.Message));
+                diagnostics.Add(new Diagnostic(Severity.Error, AiDiagnosticCodes.ProviderFailed, "The AI provider call failed: " + (ex is OperationCanceledException ? "the request timed out." : ex.Message)));
                 return await FinishAsync(run, diagnostics, null, null, cancellationToken).ConfigureAwait(false);
             }
 
