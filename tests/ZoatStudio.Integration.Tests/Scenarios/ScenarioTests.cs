@@ -162,6 +162,93 @@ public class ScenarioTests
         Assert.That(original.Generation.RuleLines.ContainsKey("r-level"), Is.False);
     }
 
+    [TestCaseSource(typeof(ScenarioRun), nameof(ScenarioRun.Names))]
+    public async Task TestScenario_WhenEveryTemplateIsOverriddenWithItsOwnGeneratedText_TheOutputIsUnchanged(string name)
+    {
+        // Arrange
+        var original = ScenarioRun.Load(name);
+        var definition = original.Definition with { Overrides = [] };
+        var ruleIds = ZoatStudio.Mapping.RuleIds.All(original.Definition.Rules)
+            .Where(r => r.Node is ZoatStudio.Core.Mapping.RuleNode.Container or ZoatStudio.Core.Mapping.RuleNode.Repeat && original.Generation.RuleLines.ContainsKey(r.Id))
+            .Select(r => r.Id).ToList();
+        var plain = new ZoatStudio.Generator.XsltGenerator(new ZoatStudio.Mapping.MappingValidator())
+            .Generate(definition, original.Source, original.Target, new ZoatStudio.Core.Abstractions.GenerationOptions(false, "mapping.json"));
+        var expected = await (original with { Definition = definition, Generation = plain }).RunAsync();
+
+        // Act
+        var overridden = definition;
+        foreach (var id in ruleIds)
+        {
+            var (xslt, problem) = ZoatStudio.Mapping.RuleOverrides.GeneratedTemplate(plain.Xslt!, definition, id);
+            Assert.That(problem, Is.Null, id);
+            var edit = ZoatStudio.Mapping.RuleOverrides.Set(overridden, id, xslt!, DateTimeOffset.UnixEpoch);
+            Assert.That(edit.Succeeded, Is.True, $"{id}: {edit.Problem?.Message}");
+            overridden = edit.Definition;
+        }
+        var generation = new ZoatStudio.Generator.XsltGenerator(new ZoatStudio.Mapping.MappingValidator())
+            .Generate(overridden, original.Source, original.Target, new ZoatStudio.Core.Abstractions.GenerationOptions(false, "mapping.json"));
+        var result = await (original with { Definition = overridden, Generation = generation }).RunAsync();
+
+        // Assert
+        Assert.That(ruleIds, Is.Not.Empty);
+        Assert.That(generation.Diagnostics.Where(d => d.Severity == ZoatStudio.Core.Diagnostics.Severity.Error), Is.Empty);
+        Assert.That(result.Cases.Single().Output, Is.EqualTo(expected.Cases.Single().Output));
+        Assert.That(result.Cases.Single().Passed, Is.EqualTo(expected.Cases.Single().Passed));
+    }
+
+    [Test]
+    public void TestScenario_WhenAnAiRunMergesIntoARuleWithAnOverride_TheOverrideSurvivesAndIsGenerated()
+    {
+        // Arrange
+        var original = ScenarioRun.Load("override");
+        var suggested = original.Definition with
+        {
+            Rules = [original.Definition.Rules[0] with { Children = [.. original.Definition.Rules[0].Children!.Select(c => c.Id == "r-details" ? c with { Status = RuleStatus.Suggested, Origin = RuleOrigin.Ai } : c)] }],
+        };
+        var proposal = new MappingRule("ai-person", "Person", RuleNode.Container, RuleStatus.Suggested, RuleOrigin.Ai, Context: "/Customer", Children:
+        [
+            new MappingRule("ai-details", "Details", RuleNode.Container, RuleStatus.Suggested, RuleOrigin.Ai, Context: ".", Children: [new MappingRule("ai-level", "Level", RuleNode.Element, RuleStatus.Suggested, RuleOrigin.Ai, Value: new ConstExpr("AI"))]),
+        ]);
+
+        // Act
+        var merged = ZoatStudio.AI.MappingMerger.Merge(suggested, [proposal], [], [], original.Target);
+        var generation = new ZoatStudio.Generator.XsltGenerator(new ZoatStudio.Mapping.MappingValidator())
+            .Generate(merged, original.Source, original.Target, new ZoatStudio.Core.Abstractions.GenerationOptions(IncludeSuggested: true));
+
+        // Assert
+        Assert.That(merged.Overrides, Is.EqualTo(original.Definition.Overrides));
+        Assert.That(generation.Xslt, Is.Not.Null, string.Join("; ", generation.Diagnostics.Select(d => d.Message)));
+        Assert.That(generation.Xslt, Does.Contain("<Badge>*<xsl:value-of select=\"Tier\" />*</Badge>"));
+        Assert.That(generation.Xslt, Does.Not.Contain("<Level>AI</Level>"));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TestScenario_WhenOverrideDoesNotCompile_TheErrorPointsToTheOverriddenRule(bool traceComments)
+    {
+        // Arrange
+        var original = ScenarioRun.Load("override");
+        var broken = original.Definition with
+        {
+            Output = original.Definition.Output with { TraceComments = traceComments },
+            Overrides = [original.Definition.Overrides[0] with { Xslt = original.Definition.Overrides[0].Xslt.Replace("select=\"Tier\"/>*", "select=\"Tier[\"/>*") }],
+        };
+        var generation = new ZoatStudio.Generator.XsltGenerator(new ZoatStudio.Mapping.MappingValidator())
+            .Generate(broken, original.Source, original.Target, new ZoatStudio.Core.Abstractions.GenerationOptions());
+        var run = original with { Definition = broken, Generation = generation };
+
+        // Act
+        var result = await run.RunAsync();
+
+        // Assert
+        Assert.That(generation.Xslt, Is.Not.Null, string.Join("; ", generation.Diagnostics.Select(d => d.Message)));
+        var range = generation.RuleLines["r-details"];
+        Assert.That(range.Length, Is.GreaterThan(1), "the override occupies several lines of the stylesheet");
+        var error = result.CompileDiagnostics.Single(d => d.Severity == ZoatStudio.Core.Diagnostics.Severity.Error);
+        Assert.That(error.Code, Is.EqualTo("ZS4002"));
+        Assert.That(error.Location?.RuleId, Is.EqualTo("r-details"), $"line {error.Location?.Line}, range {range}");
+    }
+
     [Test]
     public void TestGenerate_WhenMappingHasValidationErrors_ReturnsNoXslt()
     {

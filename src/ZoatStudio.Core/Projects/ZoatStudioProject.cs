@@ -11,9 +11,16 @@ public sealed record ProjectManifest(
     string Name,
     IReadOnlyList<string> Mappings,
     IReadOnlyDictionary<string, string> Engines,
-    AiSettings Ai)
+    AiSettings Ai,
+    IReadOnlyDictionary<string, string>? Ejected = null)
 {
     public const string CurrentFormatVersion = "1.0";
+
+    /// <summary>
+    /// The project-relative path of the hand-maintained XSLT of an ejected mapping, or null when the mapping is not ejected. The member is
+    /// left out of the manifest until a mapping is ejected, so existing manifests keep their bytes.
+    /// </summary>
+    public string? EjectedPath(string mappingId) => Ejected is not null && Ejected.TryGetValue(mappingId, out var path) ? path : null;
 }
 
 public sealed record LoadedMapping(string RelativePath, MappingDefinition Definition);

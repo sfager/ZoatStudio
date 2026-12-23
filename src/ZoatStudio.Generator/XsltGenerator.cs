@@ -97,7 +97,8 @@ public sealed class XsltGenerator(IMappingValidator validator) : IXsltGenerator
                 {
                     WriteRuleTemplate(_pending.Dequeue());
                 }
-                if (_emitter.UsesReplaceHelper)
+                // A template copied into an override may call the helper without the generator having written a call itself.
+                if (_emitter.UsesReplaceHelper || _overrides.Values.Any(o => o.Xslt.Contains("\"zs-replace\"", StringComparison.Ordinal)))
                 {
                     Xslt10Emitter.WriteReplaceHelper(_writer);
                 }
@@ -172,6 +173,7 @@ public sealed class XsltGenerator(IMappingValidator validator) : IXsltGenerator
             if (_overrides.TryGetValue(rule.Id, out var overrideFragment))
             {
                 WriteOverride(rule, overrideFragment);
+                EnqueueTemplatesBelow(pending);
                 return;
             }
 
@@ -193,6 +195,21 @@ public sealed class XsltGenerator(IMappingValidator validator) : IXsltGenerator
             _lines[rule.Id] = new LineRange(startLine.Value, _tracker.CurrentLine());
         }
 
+        /// <summary>
+        /// An override replaces one template, not the templates of the rules below it. Those are still written, so the fragment can
+        /// call them with xsl:apply-templates mode="rule id", as the generated template would have. Unused ones do no harm.
+        /// </summary>
+        private void EnqueueTemplatesBelow(PendingTemplate pending)
+        {
+            foreach (var child in pending.Rule.Children ?? [])
+            {
+                if (child.Node is RuleNode.Container or RuleNode.Repeat && IsGenerated(child, out _))
+                {
+                    Enqueue(child, pending.SourceStack, pending.TargetStack);
+                }
+            }
+        }
+
         private void WriteOverride(MappingRule rule, XsltOverride overrideFragment)
         {
             int? startLine = null;
@@ -201,11 +218,10 @@ public sealed class XsltGenerator(IMappingValidator validator) : IXsltGenerator
                 WriteRuleComment(rule);
                 startLine = _tracker.CurrentLine();
             }
-            using var reader = XsltFragment.CreateReader(overrideFragment.Xslt, _namespaces);
-            reader.MoveToContent();
-            _writer.WriteNode(reader, true);
-            var end = _tracker.CurrentLine();
-            _lines[rule.Id] = new LineRange(startLine ?? end, end);
+            var (template, _) = XsltFragment.ParseTemplate(overrideFragment.Xslt, rule.Id, _namespaces);   // the validator has checked it
+            startLine ??= _tracker.CurrentLine();   // without trace comments the range must still start where the fragment starts
+            template!.WriteTo(_writer);
+            _lines[rule.Id] = new LineRange(startLine.Value, _tracker.CurrentLine());
         }
 
         private void WriteChildren(MappingRule parent, IReadOnlyList<SchemaNode> sourceStack, IReadOnlyList<SchemaNode> targetStack)

@@ -39,6 +39,7 @@
                 @if (rule.Context is { Length: > 0 }) { <span class="value">in @rule.Context</span> }
                 @if (rule.ForEach is { Length: > 0 }) { <span class="value">for each @rule.ForEach</span> }
                 @if (rule.Confidence is { } confidence) { <span class="confidence">@confidence.ToString("0.00")</span> }
+                @if (Workspace.Definition?.Overrides.Any(o => o.RuleId == rule.Id) == true) { <span class="override-badge" data-override-badge title="This rule's template is written by hand">override</span> }
             </button>
             @if (rule.Status != RuleStatus.Approved)
             {

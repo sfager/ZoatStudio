@@ -30,9 +30,16 @@ internal static class GenerateCommand
         foreach (var mapping in project.Mappings)
         {
             var generation = await ProjectPipeline.GenerateAndWriteAsync(store, project, mapping, includeSuggested, cancellationToken);
-            foreach (var diagnostic in generation.Run.Diagnostics)
+            var ejectedPath = ProjectPipeline.EjectedPath(project, mapping.Definition.Id);
+            foreach (var diagnostic in generation.Run.Diagnostics.Where(d => ejectedPath is null || d.Severity == Severity.Error))
             {
                 error.WriteLine(DiagnosticFormat.Format(diagnostic));
+            }
+            if (ejectedPath is not null)
+            {
+                output.WriteLine($"{mapping.Definition.Id}: ejected, kept {ejectedPath} (not regenerated)");
+                failed |= generation.Run.Diagnostics.Any(d => d.Severity == Severity.Error);
+                continue;
             }
             if (generation.WrittenPath is not { } written)
             {

@@ -56,6 +56,10 @@ public static class ProjectPipeline
     public static async Task<MappingGeneration> GenerateAndWriteAsync(
         ProjectStore store, ZoatStudioProject project, LoadedMapping mapping, bool includeSuggested, CancellationToken cancellationToken)
     {
+        if (EjectedRun(project, mapping) is { } ejected)
+        {
+            return new MappingGeneration(ejected with { Generation = null }, null);   // never regenerated; the caller reports it
+        }
         var run = Generate(project, mapping, includeSuggested);
         var written = run.Generation?.Xslt is { } xslt
             ? await store.WriteGeneratedAsync(project, mapping.Definition.Id, xslt, cancellationToken).ConfigureAwait(false)
@@ -67,7 +71,7 @@ public static class ProjectPipeline
     public static async Task<MappingTestRun> TestMappingAsync(
         ZoatStudioProject project, LoadedMapping mapping, bool includeSuggested, TimeSpan timeout, EngineRegistry registry, CancellationToken cancellationToken)
     {
-        var run = Generate(project, mapping, includeSuggested);
+        var run = EjectedRun(project, mapping) ?? Generate(project, mapping, includeSuggested);
         if (run.Generation?.Xslt is null)
         {
             return new MappingTestRun(run, null, false, null);
@@ -91,6 +95,89 @@ public static class ProjectPipeline
         var testCases = cases.Select(ToTestCase).ToList();
         var result = await new TestRunner(engine).RunAsync(run.Generation, testCases, new TestRunOptions(targetXsd, xsdFolder, timeout), cancellationToken).ConfigureAwait(false);
         return new MappingTestRun(run, null, false, result);
+    }
+
+    /// <summary>The project-relative path of a mapping's hand-maintained XSLT, or null when the mapping is not ejected.</summary>
+    public static string? EjectedPath(ZoatStudioProject project, string mappingId) => project.Manifest.EjectedPath(mappingId);
+
+    /// <summary>
+    /// The "run" of an ejected mapping: its XSLT is the hand-maintained file, not generated, so there are no rule lines. Null when the
+    /// mapping is not ejected. A missing or unreadable file gives ZS2062 and no XSLT.
+    /// </summary>
+    private static MappingRun? EjectedRun(ZoatStudioProject project, LoadedMapping mapping)
+    {
+        if (EjectedPath(project, mapping.Definition.Id) is not { } relative)
+        {
+            return null;
+        }
+        var diagnostics = new List<Diagnostic>
+        {
+            new(Severity.Info, ProjectDiagnosticCodes.Ejected,
+                $"Mapping '{mapping.Definition.Id}' is ejected: its XSLT is {relative}, maintained by hand and never regenerated.", new DiagnosticLocation(File: relative)),
+        };
+        if (!ProjectPaths.TryResolve(project.Folder, relative, out var full) || !File.Exists(full))
+        {
+            diagnostics.Add(new Diagnostic(Severity.Error, ProjectDiagnosticCodes.EjectedFileProblem,
+                $"The ejected XSLT '{relative}' of mapping '{mapping.Definition.Id}' was not found inside the project.", new DiagnosticLocation(File: relative)));
+            return new MappingRun(mapping, null, null, null, diagnostics);
+        }
+        try
+        {
+            var generation = new GenerationResult(File.ReadAllText(full), [], new Dictionary<string, LineRange>());
+            return new MappingRun(mapping, null, null, generation, diagnostics);
+        }
+        catch (IOException ex)
+        {
+            diagnostics.Add(new Diagnostic(Severity.Error, ProjectDiagnosticCodes.EjectedFileProblem, $"The ejected XSLT '{relative}' could not be read: {ex.Message}", new DiagnosticLocation(File: relative)));
+            return new MappingRun(mapping, null, null, null, diagnostics);
+        }
+    }
+
+    /// <summary>The result of ejecting one mapping. <see cref="Project"/> is the project with the manifest updated and saved, or null when nothing was done.</summary>
+    public sealed record EjectResult(ZoatStudioProject? Project, IReadOnlyList<Diagnostic> Diagnostics);
+
+    /// <summary>
+    /// Turns the mapping's current XSLT (overrides included) into a hand-maintained file, ejected/&lt;id&gt;.xslt, and records it in the
+    /// manifest so the mapping is no longer regenerated. The project is saved, because the file and the manifest must agree.
+    /// Refused, with nothing written, when the mapping is already ejected, does not generate, or the file already exists.
+    /// </summary>
+    public static async Task<EjectResult> EjectAsync(ProjectStore store, ZoatStudioProject project, LoadedMapping mapping, CancellationToken cancellationToken)
+    {
+        var id = mapping.Definition.Id;
+        if (EjectedPath(project, id) is { } already)
+        {
+            return new EjectResult(null, [new Diagnostic(Severity.Error, ProjectDiagnosticCodes.EjectRefused, $"Mapping '{id}' is already ejected ({already}).")]);
+        }
+        var run = Generate(project, mapping, includeSuggested: false);
+        if (run.Generation?.Xslt is not { } xslt || run.Diagnostics.Any(d => d.Severity == Severity.Error))
+        {
+            return new EjectResult(null,
+            [
+                new Diagnostic(Severity.Error, ProjectDiagnosticCodes.EjectRefused, $"Mapping '{id}' cannot be ejected until it generates without errors."),
+                .. run.Diagnostics,
+            ]);
+        }
+
+        var generatedNote = $" Generated by Zoat Studio from {Path.GetFileName(mapping.RelativePath)}. Edit the mapping or add an override instead of this file. ";
+        xslt = xslt.Replace(generatedNote, $" Ejected from Zoat Studio mapping '{id}'. This file is maintained by hand; Zoat Studio no longer regenerates it. ", StringComparison.Ordinal);
+        var relative = await store.WriteEjectedAsync(project, id, xslt, cancellationToken).ConfigureAwait(false);
+        if (relative is null)
+        {
+            return new EjectResult(null,
+                [new Diagnostic(Severity.Error, ProjectDiagnosticCodes.EjectedFileProblem, $"{ProjectStore.EjectedFolder}/{id}.xslt already exists, so nothing was ejected. Move or delete it, then try again.")]);
+        }
+
+        var ejected = new Dictionary<string, string>(project.Manifest.Ejected ?? new Dictionary<string, string>(), StringComparer.Ordinal) { [id] = relative };
+        var updated = project with { Manifest = project.Manifest with { Ejected = ejected } };
+        try
+        {
+            await store.SaveAsync(updated, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return new EjectResult(null, [new Diagnostic(Severity.Error, ProjectDiagnosticCodes.SaveFailed, $"The XSLT was written to {relative}, but the project could not be saved: {ex.Message}")]);
+        }
+        return new EjectResult(updated, [new Diagnostic(Severity.Info, ProjectDiagnosticCodes.Ejected, $"Ejected '{id}' to {relative}. Zoat Studio no longer regenerates it.", new DiagnosticLocation(File: relative))]);
     }
 
     /// <summary>Analyses the schema and samples a mapping names for one side. Problems are added to <paramref name="diagnostics"/>; null means no usable model.</summary>

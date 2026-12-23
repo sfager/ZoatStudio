@@ -65,3 +65,23 @@ ul.tree { padding-left: 0; }
 .filter { border: 1px solid #c5d0db; background: #fff; border-radius: 999px; padding: .1rem .6rem; cursor: pointer; font-size: .85rem; }
 .filter.active { background: #1f5fbf; color: #fff; border-color: #1f5fbf; }
 .filter .count { opacity: .8; margin-left: .25rem; }
+
+/* XSLT workspace */
+.xslt-columns { display: grid; grid-template-columns: 1fr 2.2fr 1.4fr; gap: 1rem; align-items: start; }
+.xslt-columns .panel { overflow: auto; max-height: calc(100vh - 360px); }
+.template-list { list-style: none; margin: .5rem 0 0; padding: 0; }
+.template-list li { padding: .15rem .25rem; border-radius: 3px; }
+.template-list li.selected { background: #d9e2ec; }
+.link-button { background: none; border: 0; padding: 0; color: #102a43; cursor: pointer; font: inherit; text-align: left; }
+.override-badge { margin-left: .4rem; padding: 0 .4rem; border-radius: 3px; background: #fcefc7; border: 1px solid #f7c948; font-size: .75rem; }
+.code-editor-surface { height: 55vh; min-height: 260px; border: 1px solid #bcccdc; }
+.panel [data-code-editor="override"] .code-editor-surface { height: 32vh; min-height: 180px; }
+.code-editor-marked { background: rgba(247, 201, 72, .22); }
+.compile-problems { margin: .5rem 0 0; padding-left: 1.1rem; font-size: .85rem; }
+.compile-problems li.error { color: #ba2525; }
+.compile-problems li.warning { color: #8d2b0b; }
+.inline-check { display: block; font-size: .85rem; margin: .25rem 0; }
+.button-row { display: flex; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
+.ejected-banner { background: #fcefc7; border: 1px solid #f7c948; border-radius: 4px; padding: .5rem .75rem; margin-bottom: .75rem; }
+.eject { margin-top: 1rem; }
+.eject-confirm { margin-top: .5rem; }

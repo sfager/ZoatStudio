@@ -213,14 +213,36 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
 
     // --- long operations ---------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// Ejects the current mapping: its XSLT, overrides included, becomes a hand-maintained file and the project is saved (the file and
+    /// the manifest must agree). One way: the mapping is no longer regenerated.
+    /// </summary>
+    public Task EjectAsync(CancellationToken cancellationToken) => RunAsync("Ejecting to XSLT", async token =>
+    {
+        var mapping = CurrentMapping!;
+        var result = await ProjectPipeline.EjectAsync(store, Project!, mapping, token).ConfigureAwait(false);
+        if (result.Project is { } ejected)
+        {
+            Project = ejected;
+            IsDirty = false;
+        }
+        return [.. result.Diagnostics];
+    }, cancellationToken, clearOutput: false);
+
     public Task GenerateAsync(CancellationToken cancellationToken) => RunAsync("Generating", async token =>
     {
         var all = new List<Diagnostic>();
         foreach (var mapping in Project!.Mappings)
         {
             var generation = await Task.Run(() => ProjectPipeline.GenerateAndWriteAsync(store, Project, mapping, includeSuggested: false, token), token).ConfigureAwait(false);
-            all.AddRange(generation.Run.Diagnostics);
-            TestOutput = [.. TestOutput, generation.WrittenPath is { } path ? $"{mapping.Definition.Id}: wrote {ProjectPaths.ToRelative(Project.Folder, path)}" : $"{mapping.Definition.Id}: nothing generated"];
+            var ejected = ProjectPipeline.EjectedPath(Project, mapping.Definition.Id);
+            all.AddRange(generation.Run.Diagnostics.Where(d => ejected is null || d.Severity == Severity.Error));
+            TestOutput =
+            [
+                .. TestOutput,
+                ejected is not null ? $"{mapping.Definition.Id}: ejected, kept {ejected} (not regenerated)"
+                    : generation.WrittenPath is { } path ? $"{mapping.Definition.Id}: wrote {ProjectPaths.ToRelative(Project.Folder, path)}" : $"{mapping.Definition.Id}: nothing generated",
+            ];
         }
         return all;
     }, cancellationToken, clearOutput: true);

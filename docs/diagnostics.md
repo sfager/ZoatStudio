@@ -68,6 +68,9 @@ Every diagnostic code with its meaning. Add a row when a code is introduced.
 | ZS2058 | Error | A new mapping needs a source root element and a target root element. |
 | ZS2059 | Error | A new mapping's source or target has neither a schema nor a sample, so there is nothing to analyse (it would show ZS1010 on the Mapping tab). |
 | ZS2060 | Warning | The mapping was edited while the AI was analysing it, so the suggestions were discarded rather than overwrite your edit. Run Analyze with AI again. |
+| ZS2061 | Info | The mapping is ejected: its XSLT is a hand-maintained file that Generate does not touch, and tests run that file. |
+| ZS2062 | Error | The ejected XSLT file is missing or unreadable, or ejecting would overwrite a file that already exists at `ejected/<id>.xslt`. |
+| ZS2063 | Error | Eject was refused: the mapping does not generate yet (fix its errors first), or it is already ejected. Nothing was written. |
 | ZS3002 | Error | No emitter exists for the requested XSLT version. The XSLT 2.0 emitter arrives with the XmlZoat adapter in M6. |
 | ZS3003 | Error | The top-level rule is rejected or only suggested (without `--include-suggested`), so nothing would be generated. |
 | ZS3005 | Warning | A suggested rule was included because `--include-suggested` was set. One per rule. |

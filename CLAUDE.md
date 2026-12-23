@@ -116,4 +116,12 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
   the split, the join, a failed part and the log. 
 - **Live split run (2026-12-22):** `qwen3.5:9b` on a synthetic 453-node target: 2 requests, 8.5 min, rules joined (ADR 0013). A timeout is now ZS5002, not a silent cancel (branch `m4d-timeout-is-a-failure`).
 - **Per-part progress (branch `m4e-per-part-progress`, not merged):** `MappingAnalysisOptions.Progress`; the command bar shows the part number and the CLI prints a line per part.
-- **Next:** M4 as a whole and M5 (XSLT and Test workspaces).
+- **Packages added (approved 2026-12-23):** `BlazorMonaco` 3.5.0 (bundles Monaco, nothing from a CDN; no known vulnerabilities).
+- **M5 PR A (XSLT workspace; branch `m5a-xslt-workspace`, not merged):** `/xslt` tab with the generated stylesheet in Monaco (markers, overridden
+  templates tinted, click a line to select its rule), a template list, override create/edit/apply/remove, "Include suggested rules" preview, and
+  eject to XSLT (manifest `ejected`, `ejected/<id>.xslt`; Generate leaves it alone, Run tests runs it). `RuleOverrides` (Mapping), `XsltWorkspace`,
+  `CodeEditor` (Web), `GenerationResult.RuleAtLine`. Generator fixes: templates below an overridden rule are still written, `zs-replace` helper
+  for overrides, whitespace in `xsl:text`, override line range without trace comments. ADR 0014; codes ZS2061-ZS2063.
+  **Done when:** an override survives an AI re-run and a regeneration, an engine error in an override names the rule, and every fixture scenario
+  gives the same output with all templates overridden by their own text (all in `dotnet test`). **Not verified in a real browser** (Monaco).
+- **Next:** M5 PR B: the Test workspace (output, diff against expected, schema errors, `xsl:message`, suggested-rules preview), then M5 review.

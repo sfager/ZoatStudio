@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="MudBlazor" />
+    <PackageReference Include="BlazorMonaco" />
   </ItemGroup>
 
   <ItemGroup>
