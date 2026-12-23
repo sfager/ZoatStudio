@@ -14,6 +14,14 @@ public static class ProjectFiles
 {
     public static IReadOnlyList<ExplorerGroup> Build(ZoatStudioProject project) =>
     [
+        .. BuildCore(project),
+        .. (project.Manifest.Ejected is { Count: > 0 } ejected
+            ? new[] { new ExplorerGroup("Ejected XSLT", [.. ejected.OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => new ExplorerEntry(e.Value, e.Key))]) }
+            : []),
+    ];
+
+    private static IReadOnlyList<ExplorerGroup> BuildCore(ZoatStudioProject project) =>
+    [
         new("Schemas", Files(project, "schemas", "*.xsd")),
         new("Source samples", Files(project, "samples/source", "*.xml")),
         new("Target samples", Files(project, "samples/target", "*.xml")),

@@ -40,6 +40,8 @@
   <ItemGroup Label="Web">
     <PackageVersion Include="MudBlazor" Version="9.16.0" />
     <PackageVersion Include="bunit" Version="2.15.2" />
+    <!-- M5: BlazorMonaco, approved by Stephen on 2026-12-23. It bundles Monaco in its own static assets, so nothing loads from a CDN. -->
+    <PackageVersion Include="BlazorMonaco" Version="3.5.0" />
   </ItemGroup>
 
   <!--
@@ -53,7 +55,6 @@
 
   <!--
     Added at their milestone (see the guide):
-      M5  BlazorMonaco
       M6  XmlZoat (local NuGet package source, see nuget.config)
   -->
 </Project>

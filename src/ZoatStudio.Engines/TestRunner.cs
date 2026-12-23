@@ -118,7 +118,8 @@ public sealed class TestRunner(IXsltEngine engine)
         {
             return diagnostic;
         }
-        var owner = generation.RuleLines.Where(r => r.Value.Contains(line)).OrderBy(r => r.Value.Length).ThenBy(r => r.Key, StringComparer.Ordinal).FirstOrDefault();
-        return owner.Key is null ? diagnostic : diagnostic with { Location = diagnostic.Location with { RuleId = owner.Key } };
+        return generation.RuleAtLine(line) is { } owner
+            ? diagnostic with { Location = diagnostic.Location with { RuleId = owner } }
+            : diagnostic;
     }
 }

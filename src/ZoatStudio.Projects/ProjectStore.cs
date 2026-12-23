@@ -181,6 +181,21 @@ public sealed class ProjectStore(MappingSerializer serializer) : IProjectStore
         return path;
     }
 
+    /// <summary>The folder for hand-maintained XSLT of ejected mappings.</summary>
+    public const string EjectedFolder = "ejected";
+
+    /// <summary>Writes ejected/&lt;mapping id&gt;.xslt. Returns its project-relative path, or null when a file is already there (it is never replaced).</summary>
+    public async Task<string?> WriteEjectedAsync(ZoatStudioProject project, string mappingId, string xslt, CancellationToken cancellationToken)
+    {
+        var relative = EjectedFolder + "/" + mappingId + ".xslt";
+        if (!ProjectPaths.TryResolve(project.Folder, relative, out var path) || File.Exists(path))
+        {
+            return null;
+        }
+        await WriteAtomicAsync(path, xslt, cancellationToken).ConfigureAwait(false);
+        return relative;
+    }
+
     /// <summary>Finds the project's test cases for one mapping under tests/&lt;mapping id&gt;/, in name order.</summary>
     public static IReadOnlyList<ProjectTestCase> FindTestCases(ZoatStudioProject project, string mappingId)
     {

@@ -20,6 +20,11 @@ public sealed record GenerationResult(
     IReadOnlyDictionary<string, LineRange> RuleLines)
 {
     public bool HasErrors => Diagnostics.Any(d => d.Severity == Severity.Error);
+
+    /// <summary>The rule whose generated lines contain <paramref name="line"/>; the smallest enclosing range wins, then the rule id. Null when no rule does.</summary>
+    public string? RuleAtLine(int line) =>
+        RuleLines.Where(r => r.Value.Contains(line)).OrderBy(r => r.Value.Length).ThenBy(r => r.Key, StringComparer.Ordinal)
+            .Select(r => r.Key).FirstOrDefault();
 }
 
 public interface IMappingValidator

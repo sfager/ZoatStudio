@@ -29,6 +29,10 @@ else
         </MudButton>
         <span class="hint">Drag a source node onto a target node, or select one on each side and press the button.</span>
     </div>
+    @if (Workspace.State.Project.Manifest.EjectedPath(Workspace.State.CurrentMapping.Definition.Id) is { } ejectedPath)
+    {
+        <div class="ejected-banner" data-ejected>This mapping is ejected: its XSLT is <code>@ejectedPath</code>, maintained by hand. Edits here no longer change the XSLT.</div>
+    }
     <AiPanel />
     <details class="declarations" data-documents open="@(Workspace.Source is null || Workspace.Target is null)">
         <summary>Documents of this mapping (schema and samples)</summary>

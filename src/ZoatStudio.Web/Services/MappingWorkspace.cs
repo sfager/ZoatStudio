@@ -221,6 +221,17 @@ public sealed class MappingWorkspace : IDisposable
         return Commit(result);
     }
 
+    /// <summary>Adds or replaces the hand-written XSLT of a container or repeat rule. The selection stays where it is.</summary>
+    public bool SetOverride(string ruleId, string xslt) =>
+        Definition is { } definition && Commit(RuleOverrides.Set(definition, ruleId, xslt, Clock()));
+
+    /// <summary>Removes the override of a rule, which returns it to generated output.</summary>
+    public bool RemoveOverride(string ruleId) =>
+        Definition is { } definition && Commit(RuleOverrides.Remove(definition, ruleId));
+
+    /// <summary>The time stamped on an override. Tests replace it.</summary>
+    public Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;
+
     /// <summary>The rules "Approve all" would approve right now.</summary>
     public int ApprovableAtLeast(double threshold) => Definition is { } d ? RuleReview.ApprovableAtLeast(d, threshold).Count : 0;
 

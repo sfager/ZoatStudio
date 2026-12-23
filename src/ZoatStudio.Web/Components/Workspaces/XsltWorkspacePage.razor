@@ -1,0 +1,162 @@
+@page "/xslt"
+@implements IDisposable
+@inject XsltWorkspace Xslt
+
+<PageTitle>XSLT - Zoat Studio</PageTitle>
+
+@if (Xslt.Mapping.State.Project is null)
+{
+    <MudText data-empty="no-project">Open a project on the Project tab first.</MudText>
+}
+else if (Xslt.Mapping.State.CurrentMapping is null)
+{
+    <MudText data-empty="no-mapping">This project has no mapping yet. Add one on the Project tab.</MudText>
+}
+else if (Xslt.Mapping.IsLoading)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (Xslt.IsEjected)
+{
+    <div class="ejected-banner" data-ejected>
+        Mapping <code>@Xslt.Mapping.State.CurrentMapping!.Definition.Id</code> is ejected. Its XSLT is <code>@Xslt.EjectedPath</code>, a file you maintain by hand.
+        Zoat Studio no longer regenerates it, so edits on the Mapping page do not change it. Edit the file in your own editor; Run tests uses it.
+    </div>
+    <section class="panel xslt-view">
+        <h2>Ejected XSLT (read only)</h2>
+        <CodeEditor Name="xslt" ReadOnly="true" Value="@Xslt.Xslt" Markers="@Xslt.Markers" />
+        @if (Xslt.CompileDiagnostics.Count > 0)
+        {
+            <ul class="compile-problems" data-compile-problems>
+                @foreach (var problem in Xslt.CompileDiagnostics)
+                {
+                    <li class="@problem.Severity.ToString().ToLowerInvariant()">@problem.Code line @problem.Location?.Line: @problem.Message</li>
+                }
+            </ul>
+        }
+    </section>
+}
+else if (Xslt.Generation?.Xslt is null)
+{
+    <MudText data-empty="no-xslt">No stylesheet could be generated yet. The documents of this mapping must be readable and the mapping must have no errors; see the diagnostics below.</MudText>
+}
+else
+{
+    <div class="xslt-columns">
+        <section class="panel" data-templates>
+            <h2>Templates</h2>
+            <label class="inline-check"><input type="checkbox" data-field="include-suggested" checked="@Xslt.IncludeSuggested" @onchange="@(e => Xslt.SetIncludeSuggested((bool)e.Value!))" /> Include suggested rules (preview)</label>
+            <ul class="template-list">
+                @foreach (var row in Xslt.Templates)
+                {
+                    var id = row.RuleId;
+                    <li class="@(Xslt.Mapping.State.SelectedRuleId == id ? "selected" : null)" style="padding-left: @(row.Depth * 1)rem" data-template="@id"
+                        data-has-override="@(row.HasOverride ? "true" : "false")" data-in-stylesheet="@(row.InStylesheet ? "true" : "false")">
+                        <button type="button" class="link-button" @onclick="@(() => Xslt.Mapping.State.SelectRule(id))">@row.Target</button>
+                        <span class="badge @row.Status.ToString().ToLowerInvariant()">@row.Status.ToString().ToLowerInvariant()</span>
+                        @if (row.HasOverride)
+                        {
+                            <span class="override-badge" data-override-badge>override</span>
+                        }
+                        @if (!row.InStylesheet)
+                        {
+                            <span class="hint">not generated</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <section class="panel xslt-view">
+            <h2>Generated XSLT</h2>
+            <CodeEditor Name="xslt" ReadOnly="true" Value="@Xslt.Xslt" Markers="@Xslt.Markers" MarkedRanges="@Xslt.OverriddenRanges"
+                        Reveal="@Xslt.SelectedRange" LineSelected="@(line => Xslt.SelectLine(line))" />
+            @if (Xslt.CompileDiagnostics.Count > 0)
+            {
+                <ul class="compile-problems" data-compile-problems>
+                    @foreach (var problem in Xslt.CompileDiagnostics)
+                    {
+                        <li class="@problem.Severity.ToString().ToLowerInvariant()" data-rule="@problem.Location?.RuleId">
+                            @problem.Code line @problem.Location?.Line@(problem.Location?.RuleId is { } rule ? $" (rule {rule})" : ""): @problem.Message
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="panel" data-override-panel>
+            <h2>Override</h2>
+            @if (Xslt.DraftRuleId is not { } selected)
+            {
+                <MudText Typo="Typo.body2" data-hint="select-rule">Select a rule in the list, or click a line of the stylesheet.</MudText>
+            }
+            else if (!Xslt.CanOverride(selected))
+            {
+                <MudText Typo="Typo.body2" data-hint="not-overridable">Rule <code>@selected</code> has no template of its own. Only container and repeat rules can be overridden.</MudText>
+            }
+            else if (!Xslt.HasOverride(selected))
+            {
+                <MudText Typo="Typo.body2">Rule <code>@selected</code> is generated. Copy its template to change it by hand; the copy is kept in the mapping and survives regeneration and AI runs.</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => Xslt.CreateOverride(selected))" data-action="override-create">Override this template</MudButton>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2">Rule <code>@selected</code> uses your template. It must stay one <code>xsl:template</code> with <code>mode="@selected"</code>.</MudText>
+                <CodeEditor Name="override" Value="@Xslt.Draft" ValueChanged="@(text => Xslt.SetDraft(text))" />
+                @if (Xslt.DraftProblem is { } problem)
+                {
+                    <p class="field-error" data-override-problem>@problem</p>
+                }
+                <div class="button-row">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="@(!Xslt.DraftChanged || Xslt.DraftProblem is not null)"
+                               OnClick="@(() => Xslt.ApplyDraft())" data-action="override-apply">Apply</MudButton>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@(!Xslt.DraftChanged)" OnClick="@(() => Xslt.DiscardDraft())" data-action="override-discard">Discard changes</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" OnClick="@(() => Xslt.RemoveOverride(selected))" data-action="override-remove">Remove override</MudButton>
+                </div>
+            }
+        </section>
+    </div>
+    <details class="panel eject" data-eject open="@Xslt.EjectRequested">
+        <summary>Eject to XSLT</summary>
+        <p>
+            Ejecting saves the stylesheet as it is now, overrides included, as a file you maintain by hand under <code>ejected/</code>. The mapping is then no longer regenerated:
+            changes on the Mapping page will not reach the XSLT. This cannot be undone from the app, and it saves the project.
+        </p>
+        @if (!Xslt.EjectRequested)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" Disabled="@(!Xslt.CanEject)" OnClick="@(() => Xslt.RequestEject())" data-action="eject-start">Eject to XSLT…</MudButton>
+            @if (!Xslt.CanEject)
+            {
+                <span class="hint" data-hint="cannot-eject">The mapping must generate without errors first.</span>
+            }
+        }
+        else
+        {
+            <div class="eject-confirm" data-eject-confirm>
+                <strong>Eject this mapping and save the project?</strong>
+                <div class="button-row">
+                    <MudButton Variant="Variant.Filled" Color="Color.Warning" Size="Size.Small" OnClick="@(() => Xslt.EjectAsync(CancellationToken.None))" data-action="eject-confirm">Eject</MudButton>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => Xslt.CancelEject())" data-action="eject-cancel">Cancel</MudButton>
+                </div>
+            </div>
+        }
+    </details>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Xslt.Changed += OnChanged;
+        Xslt.Mapping.Changed += OnChanged;
+        await Xslt.Mapping.EnsureModelsAsync(CancellationToken.None);
+        Xslt.Refresh(force: true);
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Xslt.Changed -= OnChanged;
+        Xslt.Mapping.Changed -= OnChanged;
+    }
+}

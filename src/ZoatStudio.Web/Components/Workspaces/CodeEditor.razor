@@ -1,0 +1,172 @@
+@using BlazorMonaco
+@using BlazorMonaco.Editor
+@using ZoatStudio.Core.Abstractions
+@inject IJSRuntime Js
+
+@* The only place that uses BlazorMonaco. Everything else talks to this component with plain values. *@
+<div class="code-editor" data-code-editor="@Name" data-readonly="@(ReadOnly ? "true" : "false")">
+    <StandaloneCodeEditor @ref="_editor" Id="@_id" CssClass="code-editor-surface" ConstructionOptions="Construct"
+                          OnDidInit="OnInit" OnDidChangeModelContent="OnContent" OnDidChangeCursorPosition="OnCursor" />
+</div>
+
+@code {
+    private readonly string _id = "code-editor-" + Guid.NewGuid().ToString("N");
+    private StandaloneCodeEditor? _editor;
+    private bool _ready, _pushing;
+    private string _text = "";
+    private int _cursorLine;
+    private IReadOnlyList<EditorMarker>? _markersShown;
+    private IReadOnlyList<LineRange>? _marksShown;
+    private LineRange? _revealed;
+    private string[] _decorationIds = [];
+
+    /// <summary>Names the editor for tests and scripts.</summary>
+    [Parameter] public string Name { get; set; } = "";
+
+    [Parameter] public string Value { get; set; } = "";
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    [Parameter] public string Language { get; set; } = "xml";
+
+    /// <summary>Problems to underline, one per range of lines.</summary>
+    [Parameter] public IReadOnlyList<EditorMarker> Markers { get; set; } = [];
+
+    /// <summary>Lines to tint, for example the overridden templates.</summary>
+    [Parameter] public IReadOnlyList<LineRange> MarkedRanges { get; set; } = [];
+
+    /// <summary>Lines to scroll into view when they change. Not done when the cursor is already inside them.</summary>
+    [Parameter] public LineRange? Reveal { get; set; }
+
+    /// <summary>The text the person typed. Not raised when the value was set from outside.</summary>
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>The line the cursor moved to, 1-based.</summary>
+    [Parameter] public EventCallback<int> LineSelected { get; set; }
+
+    private StandaloneEditorConstructionOptions Construct(StandaloneCodeEditor editor) => new()
+    {
+        AutomaticLayout = true,
+        Language = Language,
+        Value = Value,
+        ReadOnly = ReadOnly,
+        Minimap = new EditorMinimapOptions { Enabled = false },
+        ScrollBeyondLastLine = false,
+        FontSize = 13,
+        Theme = "vs",
+    };
+
+    private async Task OnInit()
+    {
+        _ready = true;
+        _text = Value;
+        await SyncAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_ready)
+        {
+            await SyncAsync();
+        }
+    }
+
+    /// <summary>
+    /// Pushes what changed into the editor. The text is only pushed when it differs from what the editor already holds, so text
+    /// the person typed that came back through <see cref="Value"/> is never written over their cursor.
+    /// </summary>
+    private async Task SyncAsync()
+    {
+        if (_editor is null)
+        {
+            return;
+        }
+        if (Value != _text)
+        {
+            _pushing = true;
+            try
+            {
+                await _editor.SetValue(Value);
+                _text = Value;
+            }
+            finally
+            {
+                _pushing = false;
+            }
+        }
+        if (!ReferenceEquals(_markersShown, Markers))
+        {
+            _markersShown = Markers;
+            await Cosmetic(async () =>
+            {
+                if (await _editor.GetModel() is { } model)
+                {
+                    await BlazorMonaco.Editor.Global.SetModelMarkers(Js, model, "zoat", [.. Markers.Select(m => new MarkerData
+                    {
+                        Severity = m.Severity switch { ZoatStudio.Core.Diagnostics.Severity.Error => MarkerSeverity.Error, ZoatStudio.Core.Diagnostics.Severity.Warning => MarkerSeverity.Warning, _ => MarkerSeverity.Info },
+                        Message = m.Message,
+                        StartLineNumber = m.StartLine,
+                        StartColumn = 1,
+                        EndLineNumber = m.EndLine,
+                        EndColumn = 1000,
+                    })]);
+                }
+            });
+        }
+        if (!ReferenceEquals(_marksShown, MarkedRanges))
+        {
+            _marksShown = MarkedRanges;
+            await Cosmetic(async () =>
+            {
+                _decorationIds = await _editor.DeltaDecorations(_decorationIds, [.. MarkedRanges.Select(r => new ModelDeltaDecoration
+                {
+                    Range = new BlazorMonaco.Range(r.Start, 1, r.End, 1),
+                    Options = new ModelDecorationOptions { IsWholeLine = true, ClassName = "code-editor-marked" },
+                })]);
+            });
+        }
+        if (Reveal != _revealed)
+        {
+            _revealed = Reveal;
+            if (Reveal is { } range && !range.Contains(_cursorLine))
+            {
+                await Cosmetic(() => _editor.RevealLinesInCenterIfOutsideViewport(range.Start, range.End));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Markers, tints and scrolling are only decoration. If the browser side refuses one (the editor was disposed while the call was
+    /// in flight, or a test host has no script), the page must still work, so the failure is not allowed to escape.
+    /// </summary>
+    private static async Task Cosmetic(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ArgumentNullException or InvalidOperationException)
+        {
+        }
+    }
+
+    private async Task OnContent(ModelContentChangedEvent e)
+    {
+        if (_pushing || _editor is null)
+        {
+            return;
+        }
+        _text = await _editor.GetValue();
+        await ValueChanged.InvokeAsync(_text);
+    }
+
+    private async Task OnCursor(CursorPositionChangedEvent e)
+    {
+        if (_pushing || e.Position is null || e.Position.LineNumber == _cursorLine)
+        {
+            return;
+        }
+        _cursorLine = e.Position.LineNumber;
+        await LineSelected.InvokeAsync(_cursorLine);
+    }
+}

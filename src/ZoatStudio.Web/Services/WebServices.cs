@@ -30,6 +30,7 @@ public static class WebServices
         services.AddSingleton<IAiClientSource, ProviderClientSource>();
         services.AddScoped<WorkspaceState>();
         services.AddScoped<MappingWorkspace>();
+        services.AddScoped<XsltWorkspace>();
         return services;
     }
 }

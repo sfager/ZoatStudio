@@ -20,4 +20,7 @@ public static class ProjectDiagnosticCodes
     public const string InvalidMappingRoot = "ZS2058";
     public const string NoMappingDocuments = "ZS2059";
     public const string EditedDuringAnalysis = "ZS2060";
+    public const string Ejected = "ZS2061";
+    public const string EjectedFileProblem = "ZS2062";
+    public const string EjectRefused = "ZS2063";
 }
