@@ -77,7 +77,13 @@ internal static class AnalyzeMapCommand
         var analyzer = new MappingAnalyzer(client, schemaValidator, new MappingValidator(), log, profile.UsesSchema);
         output.WriteLine($"Asking {profile.Provider} ({profile.Model}) to analyze '{definition.Id}'...");
         var analysis = await analyzer.AnalyzeAsync(
-            source, target, new MappingAnalysisOptions(definition, hints, project.Manifest.Ai.ShareSampleValues), cancellationToken);
+            source, target, new MappingAnalysisOptions(definition, hints, project.Manifest.Ai.ShareSampleValues, new CallbackProgress<AnalysisProgress>(p =>
+            {
+                if (p.Parts > 1)
+                {
+                    output.WriteLine($"  part {p.Part} of {p.Parts}: {p.Description}");
+                }
+            })), cancellationToken);
 
         foreach (var diagnostic in analysis.Diagnostics)
         {

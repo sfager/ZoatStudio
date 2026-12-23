@@ -369,7 +369,13 @@ public sealed class MappingWorkspace : IDisposable
             }
             var log = new FolderAiRunLog(Path.Combine(project.Folder, ".zoatstudio", "ai-log"));
             var analyzer = new MappingAnalyzer(client, _schemaValidator, new MappingValidator(), log, profile.UsesSchema);
-            var analysis = await analyzer.AnalyzeAsync(source, target, new MappingAnalysisOptions(started, hints, share), token);
+            var analysis = await analyzer.AnalyzeAsync(source, target, new MappingAnalysisOptions(started, hints, share, new CallbackProgress<AnalysisProgress>(p =>
+                {
+                    if (p.Parts > 1)
+                    {
+                        _state.UpdateBusy($"Analyzing with AI (part {p.Part} of {p.Parts})");
+                    }
+                })), token);
             var diagnostics = analysis.Diagnostics.ToList();
             AiQuestions = analysis.Questions;
             if (analysis.Definition is null)

@@ -11,7 +11,14 @@ namespace ZoatStudio.Core.Abstractions;
 public sealed record MappingAnalysisOptions(
     MappingDefinition Definition,
     IReadOnlyList<string> Hints,
-    bool ShareSampleValues = true);
+    bool ShareSampleValues = true,
+    IProgress<AnalysisProgress>? Progress = null);
+
+/// <summary>
+/// Reported just before each request. A target that fits in one request reports part 1 of 1; a larger one reports each part in
+/// turn. <paramref name="Description"/> names the part of the target, for example "Person/Extra3".
+/// </summary>
+public sealed record AnalysisProgress(int Part, int Parts, string Description);
 
 /// <summary>
 /// The result of one analysis. <paramref name="Definition"/> is the existing definition merged with the model's suggestions, or
@@ -39,4 +46,10 @@ public sealed record SchemaDraft(string? Xml, SchemaModel? Model, IReadOnlyList<
 public interface ITargetSchemaDrafter
 {
     Task<SchemaDraft> DraftAsync(string description, SchemaModel? source, CancellationToken cancellationToken);
+}
+
+/// <summary>Reports on the calling thread, at once. <see cref="Progress{T}"/> posts to a captured context, which hosts and tests do not want here.</summary>
+public sealed class CallbackProgress<T>(Action<T> report) : IProgress<T>
+{
+    public void Report(T value) => report(value);
 }

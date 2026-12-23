@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using ZoatStudio.Core.Abstractions;
 using ZoatStudio.Core.Diagnostics;
 using ZoatStudio.Core.Mapping;
 
@@ -386,6 +387,35 @@ public class MappingAnalyzerTests
         var info = analysis.Diagnostics.Single(d => d.Code == AiDiagnosticCodes.SplitAnalysis);
         Assert.That(info.Severity, Is.EqualTo(Severity.Info));
         Assert.That(_h.Validator.Validate(definition, _h.Source, _h.Target).Where(d => d.Severity == Severity.Error), Is.Empty);
+    }
+
+    [Test]
+    public async Task TestAnalyzeAsync_WhenTargetIsSplit_ReportsEachPartBeforeItsRequest()
+    {
+        // Arrange
+        var events = new List<string>();
+        var client = new FakeChatClient(PartOne, PartTwo);
+        var progress = new CallbackProgress<AnalysisProgress>(p => events.Add($"{p.Part}/{p.Parts} {p.Description} after {client.Requests.Count} request(s)"));
+
+        // Act
+        await SmallBudget(client).AnalyzeAsync(_h.Source, _h.Target, _h.Options() with { Progress = progress }, CancellationToken.None);
+
+        // Assert
+        Assert.That(events, Is.EqualTo(new[] { "1/2 Person/FullName after 0 request(s)", "2/2 Person/Location/StreetAddress… after 1 request(s)" }));
+    }
+
+    [Test]
+    public async Task TestAnalyzeAsync_WhenTargetIsSmall_ReportsPartOneOfOne()
+    {
+        // Arrange
+        var events = new List<AnalysisProgress>();
+        var client = FakeChatClient.FromFixtures("customer-to-person.valid.json");
+
+        // Act
+        await _h.Analyzer(client).AnalyzeAsync(_h.Source, _h.Target, _h.Options() with { Progress = new CallbackProgress<AnalysisProgress>(events.Add) }, CancellationToken.None);
+
+        // Assert
+        Assert.That(events.Select(e => (e.Part, e.Parts)), Is.EqualTo(new[] { (1, 1) }));
     }
 
     [Test]
