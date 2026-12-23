@@ -92,9 +92,8 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
   ADRs 0008 and 0009; codes ZS5001-ZS5020. Recorded replies are in `tests/Fixtures/ai/`.
 - **Packages added (approved 2026-12-20):** `Microsoft.Extensions.AI` 11.1.0, `Microsoft.Extensions.AI.OpenAI` 11.1.0,
   `OllamaSharp` 5.5.6.
-- **Not verified:** the OpenAI client (only constructed in tests, never called). Schemas of
-  more than 400 nodes are analyzed in one request (ZS5020 warning), not split per subtree (ADR 0009). The Web project does
-  not use the AI pipeline yet. `ZoatStudio.Generator.Tests` still has no tests of its own.
+- **Not verified:** the OpenAI client (only constructed in tests, never called). The Web project does
+  not use the AI pipeline yet (it does since M4 PR B2). `ZoatStudio.Generator.Tests` still has no tests of its own.
 - **M4 PR A (shell, on branch `m4a-web-shell-projects`, not merged):** MudBlazor layout with command bar (Open, New, Save, Generate,
   Run tests, Cancel), project explorer, diagnostics panel (sort by severity, click selects the rule or file), Project page
   (open by typed path, recent projects, new project, upload schemas and samples, new mapping with its root rule),
@@ -111,4 +110,8 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
   unsaved edit, discarded with ZS2060 if the mapping changed meanwhile; ZS5021 when no client). ADR 0012; codes ZS2060, ZS5021.
   **Done when:** bUnit covers the approve/reject flow, the filters, validation and the AI run with the fake client (all pass, stable under load).
   **Not verified in a real browser**, and the Web AI path has not been run against a live model.
-- **Next:** the per-subtree analysis split for schemas over 400 nodes (ADR 0009), then review of PR B2 and M4 as a whole.
+- **M4 PR B2 is merged (PR #10).**
+- **M4 PR C (per-part analysis, branch `m4c-per-subtree-analysis`, not merged):** a target of more than 400 nodes is cut into parts (`MappingAnalyzer.Partition`), one request per part
+  with the whole source, rules joined and checked per part. ZS5022 (Info); ZS5020 is now for the source only. ADR 0013. **Done when:** fake-client tests cover
+  the split, the join, a failed part and the log. **Not run against a live model.**
+- **Next:** review of PR C, then M4 as a whole and M5 (XSLT and Test workspaces).

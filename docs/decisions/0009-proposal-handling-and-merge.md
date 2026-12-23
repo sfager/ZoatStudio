@@ -52,9 +52,8 @@ untrusted and often almost right, and a re-run must never disturb the user's wor
 - The checks are what made a weak model safe to use: nothing invalid reached the definition.
 
 **Large schemas**
-- Splitting a schema of more than 400 nodes into one request per top-level target subtree is **not built in M3**. Such
-  schemas are analyzed in one request and the analyzer warns (ZS5020). The split is analyzer logic and is recorded as
-  future work for M4, when the UI shows the progress.
+- Splitting a target of more than 400 nodes into one request per part was **not built in M3**. It is built in M4 (ADR 0013).
+  A source of that size is still analyzed whole and warns (ZS5020).
 
 ## Consequences
 

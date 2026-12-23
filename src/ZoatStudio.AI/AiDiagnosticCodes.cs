@@ -13,4 +13,5 @@ public static class AiDiagnosticCodes
     public const string RuleDropped = "ZS5013";
     public const string LargeSchema = "ZS5020";
     public const string ClientUnavailable = "ZS5021";
+    public const string SplitAnalysis = "ZS5022";
 }
