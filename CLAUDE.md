@@ -124,4 +124,10 @@ Blazor Hybrid after M6; no Saxon, XSLT 3.0 is planned in XmlZoat.
   for overrides, whitespace in `xsl:text`, override line range without trace comments. ADR 0014; codes ZS2061-ZS2063.
   **Done when:** an override survives an AI re-run and a regeneration, an engine error in an override names the rule, and every fixture scenario
   gives the same output with all templates overridden by their own text (all in `dotnet test`). **Not verified in a real browser** (Monaco).
-- **Next:** M5 PR B: the Test workspace (output, diff against expected, schema errors, `xsl:message`, suggested-rules preview), then M5 review.
+- **M5 PR A is merged (PR #14).**
+- **M5 PR B (Test workspace; branch `m5b-test-workspace`, not merged):** `/tests` tab: case list (run one, run all, status, preview and stale labels), output in Monaco,
+  side-by-side diff with the expected file (`DiffEditor`), schema-error markers, `xsl:message` output, "Include suggested rules" preview, ejected mappings run their file.
+  `TestRuns` (structured results), `TestWorkspace`, `WorkspaceState.RunTestCasesAsync`, an optional case filter on `ProjectPipeline.TestMappingAsync`. ADR 0015.
+  **Done when:** every fixture scenario runs and passes as a project through the UI's run call, and the bUnit click-through on the sample project passes (in `dotnet test`).
+  **Not verified in a real browser** (Monaco diff). Creating test cases in the UI is not built.
+- **Next:** M5 review, then M6 (XmlZoat adapter).

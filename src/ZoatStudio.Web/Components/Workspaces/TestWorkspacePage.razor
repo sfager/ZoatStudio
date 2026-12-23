@@ -1,0 +1,126 @@
+@page "/tests"
+@using ZoatStudio.Core.Diagnostics
+@implements IDisposable
+@inject TestWorkspace Tests
+
+<PageTitle>Test - Zoat Studio</PageTitle>
+
+@if (Tests.Mapping.State.Project is null)
+{
+    <MudText data-empty="no-project">Open a project on the Project tab first.</MudText>
+}
+else if (Tests.Mapping.State.CurrentMapping is null)
+{
+    <MudText data-empty="no-mapping">This project has no mapping yet. Add one on the Project tab.</MudText>
+}
+else
+{
+    var cases = Tests.Cases;
+    var info = Tests.Info;
+    var busy = Tests.Mapping.State.Busy is not null;
+    <div class="test-toolbar">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="@(busy || cases.Count == 0)" OnClick="@(() => Tests.RunAllAsync(CancellationToken.None))" data-action="run-all">Run all (@cases.Count)</MudButton>
+        @if (!Tests.IsEjected)
+        {
+            <label class="include-suggested">
+                <input type="checkbox" data-field="include-suggested" checked="@Tests.IncludeSuggested" @onchange="@(e => Tests.SetIncludeSuggested((bool)e.Value!))" />
+                Include suggested rules (preview)
+            </label>
+        }
+    </div>
+    @if (Tests.IsEjected)
+    {
+        <div class="ejected-banner" data-ejected>This mapping is ejected, so the tests run its hand-maintained XSLT. Suggested rules do not apply, and a failure cannot be traced to a rule.</div>
+    }
+    else if (Tests.IncludeSuggested)
+    {
+        <div class="preview-banner" data-preview>Preview: the next run includes suggested rules. Its results are labelled as a preview and are not a pass of the approved mapping.</div>
+    }
+    @if (info is { } run)
+    {
+        @if (run.EngineProblem is { } problem)
+        {
+            <div class="diagnostic Error" data-engine-problem>@problem.Code: @problem.Message</div>
+        }
+        @if (run.CompileDiagnostics.Count > 0)
+        {
+            <ul class="compile-problems" data-compile-problems>
+                @foreach (var d in run.CompileDiagnostics)
+                {
+                    <li class="@d.Severity.ToString().ToLowerInvariant()" data-rule="@d.Location?.RuleId">@d.Code @(d.Location?.RuleId is { } r ? "rule " + r + ": " : "")@d.Message</li>
+                }
+            </ul>
+            <span class="hint">The stylesheet did not compile. Open the <NavLink href="/xslt">XSLT</NavLink> tab to see the lines.</span>
+        }
+    }
+    @if (cases.Count == 0)
+    {
+        <MudText data-empty="no-cases">No test cases found under <code>tests/@Tests.MappingId/</code>. A case is a pair of files: <code>name.input.xml</code> and <code>name.expected.xml</code>.</MudText>
+    }
+    else
+    {
+        <div class="test-columns">
+            <ul class="case-list" data-case-list>
+                @foreach (var row in cases)
+                {
+                    var item = row;
+                    <li data-case="@item.Name" data-status="@Status(item)" class="@(item.Name == Tests.SelectedCase ? "selected" : "")" @onclick="@(() => Tests.SelectCase(item.Name))">
+                        <span class="case-name">@item.Name</span>
+                        <span class="case-badge" data-badge>@Label(item)</span>
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@busy" OnClick="@(() => Tests.RunCaseAsync(item.Name, CancellationToken.None))" data-action="run-case">Run</MudButton>
+                    </li>
+                }
+            </ul>
+            <section class="panel case-detail" data-case-detail>
+                @if (Tests.Selected is { } selected)
+                {
+                    <CaseDetail Run="@selected" Stale="@Tests.IsStale(selected.Definition)" />
+                }
+                else if (Tests.SelectedCase is not null)
+                {
+                    <MudText data-hint="not-run">Not run yet. Use Run or Run all.</MudText>
+                }
+                else
+                {
+                    <MudText data-hint="select-case">Select a test case.</MudText>
+                }
+            </section>
+        </div>
+    }
+}
+
+@code {
+    private static string Status(CaseRow row) => row.Status switch
+    {
+        CaseStatus.Passed => "pass",
+        CaseStatus.Failed => "fail",
+        _ => "notrun",
+    };
+
+    private static string Label(CaseRow row) =>
+        row.Status switch
+        {
+            CaseStatus.Passed => "PASS",
+            CaseStatus.Failed => "FAIL",
+            _ => "not run",
+        } + (row.Preview ? " (preview)" : "") + (row.Stale ? " (stale)" : "");
+
+    protected override async Task OnInitializedAsync()
+    {
+        Tests.Changed += OnChanged;
+        Tests.Mapping.Changed += OnChanged;
+        await Tests.Mapping.EnsureModelsAsync(CancellationToken.None);
+        if (Tests.SelectedCase is null && Tests.Cases.FirstOrDefault() is { } first)
+        {
+            Tests.SelectCase(first.Name);
+        }
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Tests.Changed -= OnChanged;
+        Tests.Mapping.Changed -= OnChanged;
+    }
+}

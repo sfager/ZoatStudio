@@ -1,0 +1,81 @@
+@using ZoatStudio.Core.Diagnostics
+
+<div class="case-head">
+    <strong>@Run.CaseName</strong>
+    <span class="case-badge" data-detail-status="@(Run.Result.Passed ? "pass" : "fail")">@(Run.Result.Passed ? "PASS" : "FAIL")@(Run.IncludedSuggested ? " (preview)" : "")</span>
+    <span class="hint">@Run.Result.Duration.TotalMilliseconds.ToString("0") ms</span>
+</div>
+@if (Stale)
+{
+    <div class="stale-banner" data-stale>The mapping has changed since this ran. Run it again to see how it behaves now.</div>
+}
+@if (Run.IncludedSuggested)
+{
+    <div class="preview-banner" data-preview-result>This ran with the suggested rules included. It is a preview, not a pass of the approved mapping.</div>
+}
+
+@if (Run.Result.Messages.Count > 0)
+{
+    <h3>xsl:message</h3>
+    <ul class="messages" data-messages>
+        @foreach (var message in Run.Result.Messages)
+        {
+            <li>@message</li>
+        }
+    </ul>
+}
+
+@if (Run.Result.Diagnostics.Count > 0)
+{
+    <h3>Problems</h3>
+    <ul class="case-diagnostics" data-case-diagnostics>
+        @foreach (var d in Run.Result.Diagnostics)
+        {
+            <li class="@d.Severity.ToString().ToLowerInvariant()" data-code="@d.Code" data-rule="@d.Location?.RuleId">
+                <code>@d.Code</code> @d.Message
+                @if (d.Location?.RuleId is { } rule)
+                {
+                    <span class="hint">rule @rule</span>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@if (Run.Result.Output is { } output)
+{
+    @if (Run.ExpectedText is { } expected)
+    {
+        var (left, right) = TestWorkspace.DiffTexts(expected, output);
+        <h3>Expected (left) and actual (right)</h3>
+        <DiffEditor Name="diff" Original="@left" Modified="@right" />
+    }
+    else
+    {
+        <div class="hint" data-hint="no-expected">There is no expected file for this case, so there is nothing to compare with.</div>
+    }
+    <h3>Output</h3>
+    <CodeEditor Name="output" ReadOnly="true" Value="@output" Markers="@_markers" />
+}
+else
+{
+    <MudText data-hint="no-output">There is no output: the transformation did not produce a document.</MudText>
+}
+
+@code {
+    private IReadOnlyList<EditorMarker> _markers = [];
+    private CaseRun? _markersFor;
+
+    [Parameter, EditorRequired] public CaseRun Run { get; set; } = default!;
+
+    [Parameter] public bool Stale { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_markersFor, Run))
+        {
+            _markersFor = Run;
+            _markers = TestWorkspace.OutputMarkers(Run);
+        }
+    }
+}

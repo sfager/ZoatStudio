@@ -93,6 +93,7 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
             SelectedMappingId = SelectedRuleId = SelectedFile = null;
             _validation = [];
             TestOutput = [];
+            Tests.Clear();
             recent.Add(project.Folder);
         }
         Raise();
@@ -247,36 +248,55 @@ public sealed class WorkspaceState(ProjectStore store, RecentProjects recent) : 
         return all;
     }, cancellationToken, clearOutput: true);
 
-    public Task RunTestsAsync(CancellationToken cancellationToken) => RunAsync("Running tests", async token =>
-    {
-        var all = new List<Diagnostic>();
-        var registry = EngineRegistry.CreateDefault();
-        var lines = new List<string>();
-        foreach (var mapping in Project!.Mappings)
+    /// <summary>What the Test workspace shows: the structured result of every run, apart from the lines in the diagnostics panel.</summary>
+    public TestRuns Tests { get; } = new();
+
+    /// <summary>The command bar's Run tests: every case of every mapping, approved rules only, as the CLI does.</summary>
+    public Task RunTestsAsync(CancellationToken cancellationToken) => RunTestCasesAsync(null, null, false, cancellationToken);
+
+    /// <summary>
+    /// Runs the test cases of one mapping (or of every mapping when <paramref name="mappingId"/> is null), all of them or only the
+    /// named ones, with or without the suggested rules. Results go into <see cref="Tests"/>; the panel gets the PASS/FAIL lines and
+    /// the diagnostics. A mapping that is ejected runs its hand-maintained file.
+    /// </summary>
+    public Task RunTestCasesAsync(string? mappingId, IReadOnlyCollection<string>? onlyCases, bool includeSuggested, CancellationToken cancellationToken) =>
+        RunAsync("Running tests", async token =>
         {
-            var run = await Task.Run(() => ProjectPipeline.TestMappingAsync(Project, mapping, includeSuggested: false, TimeSpan.FromSeconds(30), registry, token), token).ConfigureAwait(false);
-            all.AddRange(run.Run.Diagnostics);
-            if (run.EngineProblem is { } problem)
+            var all = new List<Diagnostic>();
+            var registry = EngineRegistry.CreateDefault();
+            var lines = new List<string>();
+            var project = Project!;
+            foreach (var mapping in project.Mappings.Where(m => mappingId is null || m.Definition.Id == mappingId))
             {
-                all.Add(problem);
-            }
-            if (run.NoTestCases)
-            {
-                lines.Add($"{run.MappingId}: no test cases found under tests/{run.MappingId}/");
-            }
-            if (run.Result is { } result)
-            {
-                all.AddRange(result.CompileDiagnostics);
-                foreach (var testCase in result.Cases)
+                var run = await Task.Run(() => ProjectPipeline.TestMappingAsync(project, mapping, includeSuggested, TimeSpan.FromSeconds(30), registry, onlyCases, token), token).ConfigureAwait(false);
+                var ejected = ProjectPipeline.EjectedPath(project, mapping.Definition.Id) is not null;
+                var cases = ProjectStore.FindTestCases(project, mapping.Definition.Id);
+                Tests.Record(run, mapping.Definition, includeSuggested && !ejected, ejected, onlyCases,
+                    name => cases.FirstOrDefault(c => c.Name == name)?.ExpectedPath is { } path && File.Exists(path) ? File.ReadAllText(path) : null);
+
+                all.AddRange(run.Run.Diagnostics);
+                if (run.EngineProblem is { } problem)
                 {
-                    lines.Add($"{(testCase.Passed ? "PASS" : "FAIL")} {run.MappingId}/{testCase.Name}");
-                    all.AddRange(testCase.Diagnostics);
+                    all.Add(problem);
+                }
+                if (run.NoTestCases)
+                {
+                    lines.Add($"{run.MappingId}: no test cases found under tests/{run.MappingId}/");
+                }
+                if (run.Result is { } result)
+                {
+                    all.AddRange(result.CompileDiagnostics);
+                    var preview = includeSuggested && !ejected ? " (preview: includes suggested rules)" : "";
+                    foreach (var testCase in result.Cases)
+                    {
+                        lines.Add($"{(testCase.Passed ? "PASS" : "FAIL")} {run.MappingId}/{testCase.Name}{preview}");
+                        all.AddRange(testCase.Diagnostics);
+                    }
                 }
             }
-        }
-        TestOutput = lines;
-        return all;
-    }, cancellationToken, clearOutput: false);
+            TestOutput = lines;
+            return all;
+        }, cancellationToken, clearOutput: false);
 
     /// <summary>Runs a long operation with the Busy label, Cancel and the diagnostics it returns. Does nothing while another one runs.</summary>
     public Task RunOperationAsync(string name, Func<CancellationToken, Task<List<Diagnostic>>> work, CancellationToken cancellationToken) =>

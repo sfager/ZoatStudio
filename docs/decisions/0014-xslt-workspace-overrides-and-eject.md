@@ -13,7 +13,7 @@ four gaps in them, and eject needed a place to record that a mapping is no longe
 ## Decision
 
 **The editor.** BlazorMonaco 3.5.0 (approved 2026-12-23). It bundles Monaco in its own static assets, so the app loads nothing from a
-CDN; the three scripts are in `App.razor` before the Blazor script. Only `CodeEditor.razor` touches it; the rest of the app and the
+CDN; the three scripts are in `App.razor` before the Blazor script. Only `CodeEditor.razor` (and from PR B `DiffEditor.razor`) touch it; the rest of the app and the
 tests use plain values (text, markers, line ranges). Markers, tints and scrolling are decoration, so a failing call there is swallowed
 and cannot break the page.
 
