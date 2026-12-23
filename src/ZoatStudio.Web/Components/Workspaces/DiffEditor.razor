@@ -87,6 +87,11 @@
     {
         try
         {
+            if (_editor is not null && _original is not null)
+            {
+                // Monaco insists the diff editor lets go of its models before they are disposed.
+                await _editor.SetModel(null!);
+            }
             if (_original is not null)
             {
                 await _original.DisposeModel();
