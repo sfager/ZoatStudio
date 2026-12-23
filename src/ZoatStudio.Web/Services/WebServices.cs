@@ -31,6 +31,7 @@ public static class WebServices
         services.AddScoped<WorkspaceState>();
         services.AddScoped<MappingWorkspace>();
         services.AddScoped<XsltWorkspace>();
+        services.AddScoped<TestWorkspace>();
         return services;
     }
 }

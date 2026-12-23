@@ -85,3 +85,16 @@ ul.tree { padding-left: 0; }
 .ejected-banner { background: #fcefc7; border: 1px solid #f7c948; border-radius: 4px; padding: .5rem .75rem; margin-bottom: .75rem; }
 .eject { margin-top: 1rem; }
 .eject-confirm { margin-top: .5rem; }
+.test-toolbar { display: flex; gap: 1rem; align-items: center; margin-bottom: .75rem; }
+.test-columns { display: grid; grid-template-columns: 18rem 1fr; gap: 1rem; }
+.case-list { list-style: none; margin: 0; padding: 0; }
+.case-list li { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem; border-bottom: 1px solid #e0e0e0; cursor: pointer; }
+.case-list li.selected { background: #e8f0fe; }
+.case-list li[data-status='pass'] .case-badge { color: #1b7f3b; }
+.case-list li[data-status='fail'] .case-badge { color: #b3261e; font-weight: 600; }
+.case-name { flex: 1; }
+.preview-banner, .stale-banner { background: #e8f0fe; border: 1px solid #8ab4f8; border-radius: 4px; padding: .4rem .75rem; margin: .5rem 0; }
+.stale-banner { background: #fcefc7; border-color: #f7c948; }
+.messages, .case-diagnostics { margin: .25rem 0 .75rem; padding-left: 1.25rem; }
+.case-diagnostics li.error { color: #b3261e; }
+.diff-editor .code-editor-surface { height: 18rem; }

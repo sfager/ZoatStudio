@@ -1,0 +1,103 @@
+@using BlazorMonaco
+@using BlazorMonaco.Editor
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+
+@* With CodeEditor, the only place that uses BlazorMonaco. Shows two texts side by side; the models are made once and their text replaced. *@
+<div class="code-editor diff-editor" data-diff-editor="@Name">
+    <StandaloneDiffEditor @ref="_editor" Id="@_id" CssClass="code-editor-surface" ConstructionOptions="Construct" OnDidInit="OnInit" />
+</div>
+
+@code {
+    private readonly string _id = "diff-editor-" + Guid.NewGuid().ToString("N");
+    private StandaloneDiffEditor? _editor;
+    private TextModel? _original, _modified;
+    private bool _ready;
+    private string? _originalShown, _modifiedShown;
+
+    [Parameter] public string Name { get; set; } = "";
+
+    /// <summary>The left side (the expected output).</summary>
+    [Parameter] public string Original { get; set; } = "";
+
+    /// <summary>The right side (the actual output).</summary>
+    [Parameter] public string Modified { get; set; } = "";
+
+    private static StandaloneDiffEditorConstructionOptions Construct(StandaloneDiffEditor editor) => new()
+    {
+        AutomaticLayout = true,
+        ReadOnly = true,
+        OriginalEditable = false,
+        RenderSideBySide = true,
+        Minimap = new EditorMinimapOptions { Enabled = false },
+        ScrollBeyondLastLine = false,
+        FontSize = 13,
+        Theme = "vs",
+    };
+
+    private async Task OnInit()
+    {
+        _ready = true;
+        await SyncAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_ready)
+        {
+            await SyncAsync();
+        }
+    }
+
+    private async Task SyncAsync()
+    {
+        if (_editor is null)
+        {
+            return;
+        }
+        try
+        {
+            if (_original is null || _modified is null)
+            {
+                // One model pair per editor, with its own address, so two diffs on a page (or a new one after navigation) never collide.
+                _original = await Global.CreateModel(Js, Original, "xml", "inmemory://" + _id + "/expected.xml");
+                _modified = await Global.CreateModel(Js, Modified, "xml", "inmemory://" + _id + "/actual.xml");
+                (_originalShown, _modifiedShown) = (Original, Modified);
+                await _editor.SetModel(new DiffEditorModel { Original = _original, Modified = _modified });
+                return;
+            }
+            if (Original != _originalShown)
+            {
+                _originalShown = Original;
+                await _original.SetValue(Original);
+            }
+            if (Modified != _modifiedShown)
+            {
+                _modifiedShown = Modified;
+                await _modified.SetValue(Modified);
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ArgumentNullException or InvalidOperationException or NullReferenceException)
+        {
+            // Decoration only: a page without a working editor (a disposed circuit, a test host) must still work.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_original is not null)
+            {
+                await _original.DisposeModel();
+            }
+            if (_modified is not null)
+            {
+                await _modified.DisposeModel();
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ArgumentNullException or InvalidOperationException or NullReferenceException)
+        {
+        }
+    }
+}

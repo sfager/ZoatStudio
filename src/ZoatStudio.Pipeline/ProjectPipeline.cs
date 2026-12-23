@@ -68,8 +68,14 @@ public static class ProjectPipeline
     }
 
     /// <summary>Generates one mapping, compiles it with the engine for its XSLT version and runs the test cases under tests/&lt;id&gt;/.</summary>
+    public static Task<MappingTestRun> TestMappingAsync(
+        ZoatStudioProject project, LoadedMapping mapping, bool includeSuggested, TimeSpan timeout, EngineRegistry registry, CancellationToken cancellationToken) =>
+        TestMappingAsync(project, mapping, includeSuggested, timeout, registry, null, cancellationToken);
+
+    /// <summary>As above, running only the named test cases when <paramref name="onlyCases"/> is given (the UI's "run one").</summary>
     public static async Task<MappingTestRun> TestMappingAsync(
-        ZoatStudioProject project, LoadedMapping mapping, bool includeSuggested, TimeSpan timeout, EngineRegistry registry, CancellationToken cancellationToken)
+        ZoatStudioProject project, LoadedMapping mapping, bool includeSuggested, TimeSpan timeout, EngineRegistry registry,
+        IReadOnlyCollection<string>? onlyCases, CancellationToken cancellationToken)
     {
         var run = EjectedRun(project, mapping) ?? Generate(project, mapping, includeSuggested);
         if (run.Generation?.Xslt is null)
@@ -85,7 +91,8 @@ public static class ProjectPipeline
             return new MappingTestRun(run, problem, false, null);
         }
 
-        var cases = ProjectStore.FindTestCases(project, mapping.Definition.Id);
+        var cases = ProjectStore.FindTestCases(project, mapping.Definition.Id)
+            .Where(c => onlyCases is null || onlyCases.Contains(c.Name, StringComparer.Ordinal)).ToList();
         if (cases.Count == 0)
         {
             return new MappingTestRun(run, null, true, null);
